@@ -261,6 +261,74 @@ describe("build", () => {
   );
 });
 
+describe("descriptions", () => {
+  test(
+    "each page's description is its first paragraph's opening sentences as plain text, never its heading or a table",
+    () => {
+      const long = `${"A sentence that goes on and on ".repeat(10)}until it ends.`;
+      const repo = fixtureRepo({
+        "docs/delivery-events.md": [
+          "# Delivery events",
+          "",
+          "This page covers [delivery events](sending.md#statuses) and `onEvent`. It is **short**.",
+          "",
+          "A second paragraph, never in the description.",
+          "",
+        ].join("\n"),
+        "docs/providers/README.md": [
+          "# Capabilities",
+          "",
+          "This page compares what the two providers support.",
+          "",
+          "| | Resend | Amazon SES |",
+          "| --- | --- | --- |",
+          "| Inbound | yes | yes |",
+          "",
+        ].join("\n"),
+        "docs/get-started/ses.md": [
+          "# Amazon SES set-up",
+          "",
+          "<!-- sample: condensed -->",
+          "1. **Identity.** A list item.",
+          "",
+          "```ts",
+          "const notProse = 1;",
+          "```",
+          "",
+          "After the list, the prose.",
+          "",
+        ].join("\n"),
+        "docs/guides/team-inbox.md": `# Team inbox\n\n${long}\n`,
+      });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const description = (path: string) =>
+        readFileSync(join(site, "public", path, "index.html"), "utf8").match(
+          /<meta name="description" content="([^"]*)"/,
+        )?.[1];
+
+      expect(description("delivery-events")).toBe(
+        "This page covers delivery events and onEvent. It is short.",
+      );
+      expect(description("delivery-events")).not.toStartWith(
+        "Delivery events This",
+      );
+      expect(description("providers")).toBe(
+        "This page compares what the two providers support.",
+      );
+      expect(description("get-started/ses")).toBe("After the list, the prose.");
+      const cut = description("guides/team-inbox") ?? "";
+      expect(cut).toEndWith("…");
+      expect(cut.length).toBeLessThanOrEqual(200);
+      expect(description("changelog")).toBe(
+        "Every convex-email release and what changed.",
+      );
+    },
+    { timeout: 60_000 },
+  );
+});
+
 describe("analytics", () => {
   test(
     "the Cloudflare beacon is on the page only when HUGO_CF_BEACON_TOKEN is set, without integrity=",
