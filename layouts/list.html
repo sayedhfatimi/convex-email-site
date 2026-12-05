@@ -1,12 +1,14 @@
 {{- /* Hextra's docs layout for every page, without its <h1>: each docs page opens with its own
        `# heading` (the files stay GitHub-readable), so printing .Title as well would repeat it.
-       The <title> and the sidebar still use the nav title (front matter, via utils/title). */ -}}
+       The <title> and the sidebar still use the nav title (front matter, via utils/title).
+       convex-email: the content comes from partials/reference/content.html (API reference pages
+       get their parameter rows there), and a reference page's <main> carries ce-ref. */ -}}
 {{ define "main" }}
   <div class="hx:mx-auto hx:flex hextra-max-page-width">
     {{ partial "sidebar.html" (dict "context" .) }}
     {{ partial "toc.html" . }}
     <article class="hx:w-full hx:break-words hx:flex hx:min-h-[calc(100vh-var(--hextra-navbar-height))] hx:min-w-0 hx:justify-center hx:pb-8 hx:pr-[calc(env(safe-area-inset-right)-1.5rem)]">
-      <main id="content" class="hx:w-full hx:min-w-0 hextra-max-content-width hx:px-6 hx:pt-4 hx:md:px-12">
+      <main id="content" class="{{ if eq .Section "reference" }}ce-ref {{ end }}hx:w-full hx:min-w-0 hextra-max-content-width hx:px-6 hx:pt-4 hx:md:px-12">
         {{ partial "custom/page-begin.html" . }}
         {{ partial "breadcrumb.html" (dict "page" . "enable" true) }}
         <div class="content">
@@ -14,7 +16,7 @@
             <div class="hx:flex hx:justify-end hx:mb-4">{{ . }}</div>
           {{ end }}
           {{ partial "custom/content-begin.html" . }}
-          {{ .Content }}
+          {{ partial "reference/content.html" . }}
           {{ partial "custom/content-end.html" . }}
         </div>
         {{ partial "components/last-updated.html" . }}

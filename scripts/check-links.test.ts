@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   cpSync,
   existsSync,
@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { checkReference } from "./check-reference";
 
 const root = join(import.meta.dir, "..");
 const temps: string[] = [];
@@ -276,6 +277,92 @@ describe("build", () => {
     },
     { timeout: 60_000 },
   );
+});
+
+describe("reference layout", () => {
+  let built: ReturnType<typeof build>;
+  beforeAll(() => {
+    built = build({ CE_REF: "v0.1.11", HUGO_CF_BEACON_TOKEN: "" });
+  }, 180_000);
+  const pub = (path: string) =>
+    readFileSync(join(built.site, "public", path), "utf8");
+
+  test("reference pages render as parameter lists (v0.1.11)", () => {
+    expect(built.out).not.toContain("ERROR");
+    expect(built.code).toBe(0);
+    expect(checkReference(join(built.site, "public"))).toEqual([]);
+
+    const sending = pub("reference/sending/index.html");
+    expect(sending).toMatch(/<main id="content" class="[^"]*\bce-ref\b/);
+    expect(sending).toContain(
+      `<h2 class="ce-entry" data-hextra-search-id="send">`,
+    );
+    expect(sending).toContain(
+      `<code class="ce-name">msg</code><span class="ce-type"><a href="/reference/types/#sendinput">SendInput</a></span><span class="ce-qual ce-required">required</span>`,
+    );
+    const stream = sending.match(
+      /<code class="ce-name">stream<\/code>[\s\S]*?<\/span><\/span>/,
+    )?.[0];
+    expect(stream).toContain(
+      `<span class="ce-default">default <code>&quot;transactional&quot;</code></span>`,
+    );
+    expect(stream).toContain(`<span class="ce-qual">optional</span>`);
+    expect(sending).not.toContain(
+      "Defaults to <code>&quot;transactional&quot;</code>",
+    );
+    const tenant = sending.match(
+      /<code class="ce-name">tenant<\/code>[\s\S]*?<\/li>/,
+    )?.[0];
+    expect(tenant).toContain("Defaults to the <a");
+    expect(sending).toContain(`<p class="ce-label" data-label="Parameters">`);
+    expect(sending).toContain(
+      `<p class="ce-label" data-label="Returns">Returns</p><p>`,
+    );
+    expect(sending).toContain(
+      `<li class="ce-row ce-def"><span class="ce-row-head"><code>a message needs html or text</code></span>`,
+    );
+
+    const client = pub("reference/email-client/index.html");
+    const url = client.match(
+      /<code class="ce-name">url<\/code>[\s\S]*?<\/span><\/span>/,
+    )?.[0];
+    expect(url).toContain(
+      `<span class="ce-qual ce-required">required inside the object</span>`,
+    );
+    const burst = client.match(
+      /<code class="ce-name">burst<\/code>[\s\S]*?<\/span><\/span>/,
+    )?.[0];
+    expect(burst).toContain(`<span class="ce-default">default 1</span>`);
+    expect(burst).not.toContain("ce-qual");
+
+    const http = pub("reference/http-handlers/index.html");
+    const opts = http.match(
+      /<code class="ce-name">opts<\/code>[\s\S]*?<\/span><\/span>/,
+    )?.[0];
+    expect(opts).toContain(
+      `<span class="ce-type">{ tenantPathPrefix?: string }</span>`,
+    );
+    expect(opts).toContain(
+      `<span class="ce-default">default <code>{}</code></span>`,
+    );
+    expect(http).toContain(
+      `<li class="ce-row ce-def"><span class="ce-row-head"><code>200</code> <code>ok</code></span>`,
+    );
+
+    expect(pub("reference/types/index.html")).toContain(
+      "<li><code>from</code> (<code>string</code>), <code>to</code>",
+    );
+
+    for (const path of ["sending/index.html", "guides/newsletter/index.html"]) {
+      const html = pub(path);
+      for (const name of ["ce-ref", "ce-entry", "ce-label", "ce-row"])
+        expect(html).not.toContain(name);
+    }
+
+    const md = pub("reference/sending/index.md");
+    expect(md).toContain("**Parameters:**");
+    expect(md).not.toContain("ce-");
+  });
 });
 
 describe("descriptions", () => {
