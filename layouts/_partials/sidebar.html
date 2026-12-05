@@ -190,7 +190,7 @@
                 {{- end -}}
                 {{- if not $plain -}}{{- /* convex-email */ -}}
                 {{- template "sidebar-tree" dict "context" $item "page" $page "pageURL" $pageURL "level" (add $level 1) "toc" $toc -}}
-                {{- end -}}
+                {{- end -}}{{- /* convex-email */ -}}
               </li>
             {{- end -}}
           {{- else if eq (index $entry "type") "group" -}}
@@ -240,7 +240,7 @@
               {{- end -}}
               {{- if not $plain -}}{{- /* convex-email */ -}}
               {{- template "sidebar-tree" dict "context" . "page" $page "pageURL" $pageURL "level" (add $level 1) "toc" $toc -}}
-              {{- end -}}
+              {{- end -}}{{- /* convex-email */ -}}
             </li>
           {{- end -}}
         {{- end -}}
