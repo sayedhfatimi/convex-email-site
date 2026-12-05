@@ -1,0 +1,68 @@
+# Checks every push and pull request: Biome, the tests (link checker, builds, resolve-version), the
+# Worker config (a wrangler dry run, no credentials), and a build of the tag production would deploy
+# now (v<npm latest>) through the link check.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Cache bun installs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Biome
+        run: bunx biome ci .
+
+      - name: Cache Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bin
+          key: hugo-${{ runner.os }}-${{ hashFiles('scripts/install-hugo.sh') }}
+
+      - name: Install Hugo (pinned, checksum-verified)
+        run: scripts/install-hugo.sh
+
+      # the build tests fetch v0.1.8 from GitHub; the rest use local fixture repos
+      - name: Test
+        run: bun test
+
+      - name: Build the tag production would deploy
+        run: |
+          tag=$(scripts/resolve-version.sh)
+          CE_REF="refs/tags/$tag" scripts/build.sh
+
+      - name: Check links
+        run: bun scripts/check-links.ts public
+
+      - name: Check the Worker config (dry run)
+        run: bunx wrangler deploy --dry-run

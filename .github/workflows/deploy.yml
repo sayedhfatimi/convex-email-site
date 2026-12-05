@@ -1,0 +1,164 @@
+# Builds the site from the convex-email tag v<npm latest> and deploys it to the Worker
+# (wrangler.jsonc). Production builds only from that tag: when npm can't be read, or the tag doesn't
+# exist, the run fails and the live site stays as it is. Started by:
+#   - schedule, every 15 minutes: deploys only when the repository variable AUTO_DEPLOY is 'true'
+#     and https://convex-email.dev/version.txt isn't already the npm version (anything else there,
+#     the demo's HTML or a 404 before cutover, means "deploy");
+#   - pushes to main (theme, template and script changes) and workflow_dispatch: always deploy.
+# Secrets: CLOUDFLARE_API_TOKEN, CF_BEACON_TOKEN. Variables: CLOUDFLARE_ACCOUNT_ID, AUTO_DEPLOY.
+name: deploy
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; GitHub keeps only the newest pending run. preview.yml has its own group, so
+# a preview never replaces a pending deploy.
+concurrency:
+  group: convex-email-site-deploy
+  cancel-in-progress: false
+
+jobs:
+  # Decides whether to deploy, and which tag. A scheduled run with auto-deploy off stops here,
+  # before touching npm, and says so in the job summary.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Auto-deploy switch (scheduled runs)
+        id: switch
+        env:
+          EVENT: ${{ github.event_name }}
+          AUTO_DEPLOY: ${{ vars.AUTO_DEPLOY }}
+        run: |
+          if [ "$EVENT" = schedule ] && [ "$AUTO_DEPLOY" != true ]; then
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Skipped: auto-deploy is off"
+              echo "The repository variable \`AUTO_DEPLOY\` is not \`true\`, so scheduled runs don't deploy."
+              echo "Push to main or run this workflow by hand to deploy."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "auto-deploy is off (AUTO_DEPLOY is not 'true'); nothing to do"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the site
+        if: steps.switch.outputs.on == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve the npm latest tag
+        id: version
+        if: steps.switch.outputs.on == 'true'
+        run: |
+          tag=$(scripts/resolve-version.sh)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "npm latest: $tag (the tag exists)"
+
+      - name: Compare with the live site (scheduled runs)
+        id: decide
+        if: steps.switch.outputs.on == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          deploy=true
+          if [ "$EVENT" = schedule ]; then
+            # version.txt holds the bare version (0.1.8). A failed fetch, a 404 or someone else's
+            # page all read as "not this version", so they deploy.
+            live=$(curl -fsS --max-time 20 https://convex-email.dev/version.txt 2>/dev/null | head -c 64 | tr -d '[:space:]' || true)
+            if [ "$live" = "$VERSION" ]; then
+              deploy=false
+              echo "### Skipped: convex-email.dev already serves $VERSION" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            echo "live version.txt: '${live:0:32}'; npm latest: $VERSION"
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+      TAG: ${{ needs.check.outputs.tag }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Check out the site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Cache Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bin
+          key: hugo-${{ runner.os }}-${{ hashFiles('scripts/install-hugo.sh') }}
+
+      - name: Install Hugo (pinned, checksum-verified)
+        run: scripts/install-hugo.sh
+
+      - name: Set up bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Cache bun installs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install wrangler
+        run: bun install --frozen-lockfile
+
+      # refs/tags/…: exactly the tag; a branch of the same name never wins, and no tag fails here.
+      - name: Build from the tag
+        env:
+          HUGO_CF_BEACON_TOKEN: ${{ secrets.CF_BEACON_TOKEN }}
+        run: CE_REF="refs/tags/$TAG" scripts/build.sh
+
+      # build.sh writes public/version.txt from package.json at the tag; the check job compares the
+      # live copy with the npm version, so the two must be the same string.
+      - name: Check version.txt
+        run: |
+          built=$(cat public/version.txt)
+          if [ "$built" != "$VERSION" ]; then
+            echo "::error::package.json at $TAG says '$built', npm latest is '$VERSION'"
+            exit 1
+          fi
+          echo "public/version.txt: $built"
+
+      - name: Check links
+        run: bun scripts/check-links.ts public
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SITE_SHA: ${{ github.sha }}
+        run: bunx wrangler deploy --message "convex-email $TAG · site ${SITE_SHA:0:7}" --tag "$TAG"
+
+      - name: Summary
+        env:
+          SITE_SHA: ${{ github.sha }}
+        run: |
+          commit=$(jq -r .commit data/build.json)
+          {
+            echo "### Deployed convex-email $TAG"
+            echo "convex-email commit \`${commit:0:7}\`, site commit \`${SITE_SHA:0:7}\`, $(find public -name index.html | wc -l) pages."
+          } >> "$GITHUB_STEP_SUMMARY"
