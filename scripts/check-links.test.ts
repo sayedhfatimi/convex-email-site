@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -294,8 +295,9 @@ describe("reference layout", () => {
 
     const sending = pub("reference/sending/index.html");
     expect(sending).toMatch(/<main id="content" class="[^"]*\bce-ref\b/);
+    // Hextra's attribute order: the search index splits pages on `<hN data-hextra-search-id="…"`
     expect(sending).toContain(
-      `<h2 class="ce-entry" data-hextra-search-id="send">`,
+      `<h2 data-hextra-search-id="send" class="ce-entry">`,
     );
     expect(sending).toContain(
       `<code class="ce-name">msg</code><span class="ce-type"><a href="/reference/types/#sendinput">SendInput</a></span><span class="ce-qual ce-required">required</span>`,
@@ -358,6 +360,30 @@ describe("reference layout", () => {
       for (const name of ["ce-ref", "ce-entry", "ce-label", "ce-row"])
         expect(html).not.toContain(name);
     }
+
+    // the landing page keeps its package-export list as written: no rows
+    expect(pub("reference/index.html")).not.toContain("ce-row");
+
+    // each entry's search fragment stops at its own end, never running on into the next
+    // entry's name (what happens when the heading marker is missed)
+    const index = readdirSync(join(built.site, "public")).find((name) =>
+      /search-data.*\.json$/.test(name),
+    );
+    const search: Record<string, { data: Record<string, string> }> = JSON.parse(
+      pub(index ?? "missing-search-index.json"),
+    );
+    expect(search["/reference/sending/"]?.data["send#send"]).toEndWith(
+      "SendInput.",
+    );
+    const runOn: string[] = [];
+    for (const [url, { data }] of Object.entries(search)) {
+      if (!url.startsWith("/reference/")) continue;
+      const titles = Object.keys(data).map((key) => key.split("#")[1]);
+      for (const [key, text] of Object.entries(data))
+        if (titles.some((title) => title && text.endsWith(`\n${title}`)))
+          runOn.push(`${url} ${key}`);
+    }
+    expect(runOn).toEqual([]);
 
     const md = pub("reference/sending/index.md");
     expect(md).toContain("**Parameters:**");

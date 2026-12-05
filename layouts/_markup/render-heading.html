@@ -2,8 +2,10 @@
        only a code name, on a reference page) gets class="ce-entry"; every other heading is
        Hextra's markup unchanged. */ -}}
 {{- $entry := and (eq .Page.Section "reference") (or (eq .Level 2) (eq .Level 3)) (findRE `^<code>[^<]+</code>$` .Text) -}}
-{{- if $entry -}}{{- /* convex-email: the entry class */ -}}
-<h{{ .Level }} class="ce-entry{{ with .Attributes.class }} {{ . }}{{ end }}" data-hextra-search-id="{{ .Anchor | safeURL }}">
+{{- /* convex-email: the class comes after data-hextra-search-id, as in Hextra's markup: the
+       search index splits the page on `<hN data-hextra-search-id="…"`. */ -}}
+{{- if $entry -}}
+<h{{ .Level }} data-hextra-search-id="{{ .Anchor | safeURL }}" class="ce-entry{{ with .Attributes.class }} {{ . }}{{ end }}">
 {{- else -}}
 <h{{ .Level }} data-hextra-search-id="{{ .Anchor | safeURL }}" {{- with .Attributes.class }} class="{{ . }}" {{- end }}>
 {{- end -}}
