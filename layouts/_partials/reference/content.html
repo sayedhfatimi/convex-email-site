@@ -19,8 +19,10 @@
 
   {{- /* convex-email: rows only on the entry pages, not on the section landing page */ -}}
   {{- if not .IsSection -}}
-    {{- $param := `^<code>([^<]+)</code> \(((?:[^()]|\([^()]*\))*?)\)(\.|:|, required\.|, required:|, optional\.|, optional:|, required inside the object:|, required by the signature\.|, default [^.:<]*(?:<code>[^<]*</code>)?[.:])` -}}
-    {{- $defaults := `^\s*Defaults to (<code>[^<]*</code>|[^.<]{1,40})\.` -}}
+    {{- /* convex-email: a default's text may hold a decimal point (".", then a digit: default 1.5.);
+           the type stays on one line, so an unclosed paren can't run on across tags and lines */ -}}
+    {{- $param := `^<code>([^<]+)</code> \(((?:[^()\n]|\([^()\n]*\))*?)\)(\.|:|, required\.|, required:|, optional\.|, optional:|, required inside the object:|, required by the signature\.|, default (?:[^.:<]|\.[0-9])*(?:<code>[^<]*</code>)?[.:])` -}}
+    {{- $defaults := `^\s*Defaults to (<code>[^<]*</code>|(?:[^.<]|\.[0-9]){1,40})\.` -}}
     {{- $def := `^((?:<code>[^<]*</code>\s*)+): ` -}}
     {{- $out := slice -}}
     {{- range $i, $piece := split $s "<li>" -}}
