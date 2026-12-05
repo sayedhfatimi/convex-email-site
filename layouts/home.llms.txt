@@ -6,6 +6,8 @@
 
 > {{ site.Params.description }}
 
+For agents: the package is `@sayedhfatimi/convex-email` (`bun add @sayedhfatimi/convex-email`). Import the `Email` client from `@sayedhfatimi/convex-email`, mount the component with `@sayedhfatimi/convex-email/convex.config.js` (also exported as `/convex.config`), and register it in tests with `@sayedhfatimi/convex-email/test`. {{ "reference/" | absURL }} is the exact contract (signatures, options, errors); the guides are worked examples. Every page has a markdown copy at the same address plus `index.md`, for example {{ "reference/sending/index.md" | absURL }}.
+
 Every page is plain markdown at the link below; all of them in one file: {{ "llms-full.txt" | absURL }}
 {{- $group := "" -}}
 {{- range $p := sort (where site.Pages "Kind" "in" (slice "page" "section")) "Weight" -}}
