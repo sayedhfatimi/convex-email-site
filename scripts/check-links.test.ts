@@ -471,6 +471,29 @@ describe("pages for AI coding assistants", () => {
   );
 });
 
+describe("homepage use cases", () => {
+  test(
+    "a card links its guide even when the guide is missing, so check-links fails the build",
+    () => {
+      const repo = fixtureRepo({
+        "docs/guides/README.md": "# Guides\n\nWalkthroughs.\n",
+      });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+
+      const home = readFileSync(join(site, "public/index.html"), "utf8");
+      expect(home).toContain(`<a href="/guides/audit-trail/">Audit trail</a>`);
+      expect(home).toContain(`<a href="/guides/newsletter/">Newsletter</a>`);
+
+      const links = checkLinks(join(site, "public"));
+      expect(links.code).not.toBe(0);
+      expect(links.out).toContain("/guides/audit-trail/");
+    },
+    { timeout: 60_000 },
+  );
+});
+
 /** Runs git in `repo` as a throwaway identity; throws when git fails. */
 function git(repo: string, ...args: string[]): string {
   const run = Bun.spawnSync(

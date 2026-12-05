@@ -109,7 +109,7 @@ Your staff read and answer a shared inbox in your app. Send `billing@` to whoeve
   {{< use-case title="Newsletter" link="/guides/newsletter/" >}}
 People subscribe from your app and every issue goes to each subscriber on the bulk lane, with one-click unsubscribe headers per category.
   {{< /use-case >}}
-  {{< use-case title="Audit trail" link="/guides/audit-trail/" fallback="/delivery-events/" >}}
+  {{< use-case title="Audit trail" link="/guides/audit-trail/" >}}
 Every message keeps its delivery events. `cleanup` frees stored bodies and keeps message rows and events; only `cleanup({ purge: true })` deletes them, on the schedule you choose.
   {{< /use-case >}}
 {{< /hextra/feature-grid >}}
