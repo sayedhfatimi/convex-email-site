@@ -48,7 +48,7 @@ bun add @sayedhfatimi/convex-email
 What it does
 {{< /hextra/hero-section >}}
 
-<p class="ce-section-lead">One client class, <code>Email</code>, for mail in and mail out. Your app supplies the provider credentials from a callback, per use; they never enter the component.</p>
+<p class="ce-section-lead">One client class, <code>Email</code>, for mail in and mail out. Your app supplies the provider credentials from a callback, per use; the component uses them in memory and never stores them.</p>
 
 {{< hextra/feature-grid >}}
   {{< hextra/feature-card
@@ -107,7 +107,7 @@ Each tenant gets its own inbound address and its own inbox, with the tenant work
 Your staff read and answer a shared inbox in your app. Send `billing@` to whoever does billing this month, or a message to someone's own mailbox, with [Forward to a person](/guides/forward-to-a-person/).
   {{< /use-case >}}
   {{< use-case title="Newsletter" link="/guides/newsletter/" >}}
-People subscribe from your app and every issue goes to each subscriber on the bulk lane, with a one-click unsubscribe link per category.
+People subscribe from your app and every issue goes to each subscriber on the bulk lane, with one-click unsubscribe headers per category.
   {{< /use-case >}}
   {{< use-case title="Audit trail" link="/guides/audit-trail/" fallback="/delivery-events/" >}}
 Every message keeps its delivery events. `cleanup` frees stored bodies and keeps message rows and events; only `cleanup({ purge: true })` deletes them, on the schedule you choose.
