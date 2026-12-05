@@ -26,8 +26,11 @@
     "title": "Forward to a person",
     "weight": 180
   },
-  "guides/newsletter.md": { "title": "Newsletter", "weight": 190 },
-  "guides/audit-trail.md": { "title": "Audit trail", "weight": 200 },
+  "guides/newsletter.md": { "title": "Send a newsletter", "weight": 190 },
+  "guides/audit-trail.md": {
+    "title": "Keep a delivery audit trail",
+    "weight": 200
+  },
   "providers/README.md": { "title": "Providers", "weight": 210 },
   "providers/resend-to-ses.md": {
     "title": "Moving from Resend to SES",

@@ -153,6 +153,9 @@ describe("build", () => {
       const home = readFileSync(join(site, "public/index.html"), "utf8");
       expect(home).toContain("Email for Convex, both ways.");
       expect(home).toContain(
+        "<title>convex-email: Email for Convex, both ways</title>",
+      );
+      expect(home).toContain(
         `<meta property="og:image" content="https://convex-email.dev/brand/convex-email-og-light.png">`,
       );
       expect(home).not.toContain("cloudflareinsights");
@@ -413,7 +416,7 @@ describe("pages for AI coding assistants", () => {
       ];
       expect(entries).toHaveLength(pages.length);
       expect(llms).toContain(
-        "- [Newsletter](https://convex-email.dev/guides/newsletter/index.md): People subscribe.",
+        "- [Send a newsletter](https://convex-email.dev/guides/newsletter/index.md): People subscribe.",
       );
       expect(llms).toContain("\n## Guides\n");
       // every entry's markdown copy is a built file; the homepage is not listed
@@ -427,8 +430,13 @@ describe("pages for AI coding assistants", () => {
 
       // llms-full.txt: every title, in nav order, no homepage shortcodes
       const full = pub("llms-full.txt");
-      const at = ["Delivery events", "Guides", "Newsletter", "Changelog"].map(
-        (t) => full.indexOf(`\ntitle: "${t}"\nurl: https://convex-email.dev/`),
+      const at = [
+        "Delivery events",
+        "Guides",
+        "Send a newsletter",
+        "Changelog",
+      ].map((t) =>
+        full.indexOf(`\ntitle: "${t}"\nurl: https://convex-email.dev/`),
       );
       expect(at.every((i) => i > 0)).toBe(true);
       expect(at).toEqual([...at].sort((a, b) => a - b));
