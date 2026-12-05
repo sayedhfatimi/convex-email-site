@@ -1,7 +1,7 @@
 // Checks the layout of the built API reference pages (`reference/**/index.html`): every entry
-// heading carries `ce-entry`, no `**Label:**` paragraph is left untransformed, and every item in
+// heading (an h2 or h3 that is one code span and nothing else) carries `ce-entry`, no `**Label:**` paragraph is left untransformed, and every item in
 // a Parameters list (nested lists included) is a `ce-row` with a name and a type. A Parameters
-// list is the first list after the label, before the next label or heading.
+// list is the first list after the label, before the next label or heading, inside <main>.
 //   bun scripts/check-reference.ts public
 // Exits non-zero and lists each problem as `/<page>: <message>`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -33,8 +33,12 @@ function decodeEntities(value: string): string {
     .replaceAll("&amp;", "&");
 }
 
+// one line, whitespace collapsed: a problem line printed in a GitHub workflow must never put
+// a line of its own (one starting `::` is read as a workflow command) into the log
 function text(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, "")).trim();
+  return decodeEntities(html.replace(/<[^>]*>/g, ""))
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 const hasClass = (attrs: string, name: string): boolean => {
@@ -46,11 +50,16 @@ function checkPage(html: string): string[] {
   const problems: string[] = [];
 
   for (const [, , attrs = "", inner = ""] of html.matchAll(HEADING)) {
-    if (!/<code\b/.test(inner) || hasClass(attrs, "ce-entry")) continue;
-    const name = text(
-      inner.match(/<code\b[^>]*>([\s\S]*?)<\/code>/)?.[1] ?? "",
-    );
-    problems.push(`entry heading without ce-entry: ${name}`);
+    if (hasClass(attrs, "ce-entry")) continue;
+    // the templates mark a heading that is one code span and nothing else (a prose heading
+    // that mentions code is not an entry); Hextra's anchor markup is not part of the title
+    const title = inner
+      .replace(/<span\b[^>]*><\/span>/g, "")
+      .replace(/<a\b[^>]*\bsubheading-anchor\b[^>]*>[\s\S]*?<\/a>/g, "")
+      .trim();
+    const entry = title.match(/^<code>([^<]+)<\/code>$/);
+    if (entry)
+      problems.push(`entry heading without ce-entry: ${text(entry[1] ?? "")}`);
   }
 
   for (const match of html.matchAll(PLAIN_LABEL))
@@ -59,10 +68,13 @@ function checkPage(html: string): string[] {
   for (const label of html.matchAll(PARAMETERS)) {
     let depth = 0;
     const from = (label.index ?? 0) + label[0].length;
+    // the page's content ends at </main>: the footer's lists are never a Parameters list
+    const main = html.indexOf("</main>", from);
+    const body = html.slice(from, main < 0 ? undefined : main);
     // a Parameters label with only text (no list of its own) owns no list further down
-    const list = html.slice(from).search(/<ul\b/);
-    if (list < 0 || SECTION_END.test(html.slice(from, from + list))) continue;
-    for (const tok of html.slice(from).matchAll(LIST_TOKEN)) {
+    const list = body.search(/<ul\b/);
+    if (list < 0 || SECTION_END.test(body.slice(0, list))) continue;
+    for (const tok of body.matchAll(LIST_TOKEN)) {
       const [, closing, tag, attrs = ""] = tok;
       if (tag === "ul") {
         depth += closing ? -1 : 1;
@@ -71,7 +83,7 @@ function checkPage(html: string): string[] {
       }
       if (closing || depth === 0) continue;
       const start = from + (tok.index ?? 0) + tok[0].length;
-      const rest = html.slice(start);
+      const rest = html.slice(start, from + body.length);
       const end = rest.search(ROW_END);
       const segment = end < 0 ? rest : rest.slice(0, end);
       if (!hasClass(attrs, "ce-row")) {

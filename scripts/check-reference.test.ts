@@ -54,6 +54,22 @@ describe("check-reference", () => {
     expect(problems[0]).toStartWith(`/${PATH}: `);
   });
 
+  test("ignores a prose heading that mentions code", () => {
+    const dir = site(
+      `<h2 data-hextra-search-id="migrating-from-resend">Migrating from <code>resend</code><span class="hx:absolute hx:-mt-20" id="migrating-from-resend"></span>\n    <a href="#migrating-from-resend" class="subheading-anchor" aria-label="Permalink for this section"></a></h2>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("reports a code-only heading with Hextra's anchor markup", () => {
+    const dir = site(
+      `<h3 data-hextra-search-id="suppressionslist"><code>suppressions.list</code><span class="hx:absolute hx:-mt-20" id="suppressionslist"></span>\n    <a href="#suppressionslist" class="subheading-anchor" aria-label="Permalink for this section"></a></h3>`,
+    );
+    expect(checkReference(dir)).toEqual([
+      `/${PATH}: entry heading without ce-entry: suppressions.list`,
+    ]);
+  });
+
   test("ignores plain-text headings", () => {
     const dir = site(
       `<h2 data-hextra-search-id="constructor-options">Constructor options<span class="subheading-anchor" id="constructor-options"></span></h2>`,
@@ -95,7 +111,7 @@ describe("check-reference", () => {
 
   test("does not check lists outside Parameters", () => {
     const dir = site(
-      label("Returns") + `<ul><li><code>x</code> (y), z</li></ul>`,
+      `${label("Returns")}<ul><li><code>x</code> (y), z</li></ul>`,
     );
     expect(checkReference(dir)).toEqual([]);
   });
@@ -119,6 +135,25 @@ describe("check-reference", () => {
     expect(problems[0]).toContain("parameter not in a row: to (string)");
   });
 
+  test("a Parameters label with only text at the end of the page never reaches the footer", () => {
+    const dir = site(
+      `<main id="content">${label("Parameters")}<p>none.</p></main>` +
+        `<footer><ul><li><a href="/">Home</a></li></ul></footer>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("a problem line is one line, whatever the item's text", () => {
+    const dir = site(
+      label("Parameters") +
+        `<ul><li>first line\n::error::second line\n  third</li></ul>`,
+    );
+    const problems = checkReference(dir);
+    expect(problems).toEqual([
+      `/${PATH}: parameter not in a row: first line ::error::second line third`,
+    ]);
+  });
+
   test("reports a row head without a name or type", () => {
     const dir = site(
       label("Parameters") +
@@ -131,7 +166,7 @@ describe("check-reference", () => {
 
   test("accepts definition rows", () => {
     const dir = site(
-      label("Parameters") + `<ul><li class="ce-row ce-def">text</li></ul>`,
+      `${label("Parameters")}<ul><li class="ce-row ce-def">text</li></ul>`,
     );
     expect(checkReference(dir)).toEqual([]);
   });
