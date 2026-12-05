@@ -1,0 +1,74 @@
+{{- /* convex-email: the page's HTML for single.html and list.html. Pages outside the reference
+       section get .Content untouched. On a reference page the built HTML is rewritten (the
+       markdown, and so the index.md copies and llms*.txt, stay as written):
+         1. a `**Label:**` paragraph becomes <p class="ce-label" data-label="Label">Label</p>,
+            and when text follows the label, that text opens a new <p>;
+         2. a list item `` `name` (type), qualifier. `` becomes a ce-row: name, type (links kept,
+            <code> wrappers dropped), default and qualifier in a ce-row-head, then the rest of
+            the item. ", default X" and an optional item's opening "Defaults to X." sentence
+            become ce-default; a qualifier starting "required" also gets ce-required;
+         3. a list item `` `term` `term2`: explanation `` becomes a ce-def row.
+       Anything else (a multi-name bullet, prose) is left as it is. */ -}}
+{{- $html := .Content -}}
+{{- if eq .Section "reference" -}}
+  {{- $s := string $html -}}
+  {{- $label := `([A-Z][a-z]+(?: [a-z]+)*)` -}}
+  {{- $s = replaceRE (printf `<p><strong>%s:</strong></p>` $label) `<p class="ce-label" data-label="${1}">${1}</p>` $s -}}
+  {{- $s = replaceRE (printf `<p><strong>%s:</strong>\s*` $label) `<p class="ce-label" data-label="${1}">${1}</p><p>` $s -}}
+
+  {{- $param := `^<code>([^<]+)</code> \(((?:[^()]|\([^()]*\))*?)\)(\.|:|, required\.|, required:|, optional\.|, optional:|, required inside the object:|, required by the signature\.|, default [^.:<]*(?:<code>[^<]*</code>)?[.:])` -}}
+  {{- $defaults := `^\s*Defaults to (<code>[^<]*</code>|[^.<]{1,40})\.` -}}
+  {{- $def := `^((?:<code>[^<]*</code>\s*)+): ` -}}
+  {{- $out := slice -}}
+  {{- range $i, $piece := split $s "<li>" -}}
+    {{- if eq $i 0 -}}
+      {{- $out = $out | append $piece -}}
+    {{- else -}}
+      {{- $p := findRESubmatch $param $piece 1 -}}
+      {{- $d := findRESubmatch $def $piece 1 -}}
+      {{- if $p -}}
+        {{- $m := index $p 0 -}}
+        {{- $name := index $m 1 -}}
+        {{- $type := index $m 2 -}}
+        {{- $tail := index $m 3 -}}
+        {{- $rest := strings.TrimPrefix (index $m 0) $piece -}}
+        {{- $qual := "" -}}
+        {{- $default := "" -}}
+        {{- with findRESubmatch `(?s)^(.*), (required|optional)$` $type 1 -}}
+          {{- $type = index . 0 1 -}}
+          {{- $qual = index . 0 2 -}}
+        {{- end -}}
+        {{- if hasPrefix $tail ", default " -}}
+          {{- $default = strings.TrimSuffix "." (strings.TrimSuffix ":" (strings.TrimPrefix ", " $tail)) -}}
+        {{- else if hasPrefix $tail ", " -}}
+          {{- $qual = strings.TrimSuffix "." (strings.TrimSuffix ":" (strings.TrimPrefix ", " $tail)) -}}
+        {{- end -}}
+        {{- if eq $qual "optional" -}}
+          {{- with findRESubmatch $defaults $rest 1 -}}
+            {{- $default = printf "default %s" (index . 0 1) -}}
+            {{- $rest = strings.TrimPrefix (index . 0 0) $rest -}}
+          {{- end -}}
+        {{- end -}}
+        {{- $type = replaceRE `</?code>` "" $type -}}
+        {{- $head := printf `<code class="ce-name">%s</code><span class="ce-type">%s</span>` $name $type -}}
+        {{- with $default -}}
+          {{- $head = printf `%s<span class="ce-default">%s</span>` $head . -}}
+        {{- end -}}
+        {{- with $qual -}}
+          {{- $class := "ce-qual" -}}
+          {{- if hasPrefix . "required" -}}{{- $class = "ce-qual ce-required" -}}{{- end -}}
+          {{- $head = printf `%s<span class="%s">%s</span>` $head $class . -}}
+        {{- end -}}
+        {{- $out = $out | append (printf `<li class="ce-row"><span class="ce-row-head">%s</span>%s` $head (strings.TrimLeft " \t\r\n" $rest)) -}}
+      {{- else if $d -}}
+        {{- $m := index $d 0 -}}
+        {{- $rest := strings.TrimPrefix (index $m 0) $piece -}}
+        {{- $out = $out | append (printf `<li class="ce-row ce-def"><span class="ce-row-head">%s</span>%s` (strings.TrimSpace (index $m 1)) $rest) -}}
+      {{- else -}}
+        {{- $out = $out | append (printf "<li>%s" $piece) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $html = delimit $out "" | safeHTML -}}
+{{- end -}}
+{{- $html -}}
