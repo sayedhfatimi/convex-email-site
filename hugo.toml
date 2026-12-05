@@ -58,10 +58,26 @@ timeout = "120s"
   [security.funcs]
     getenv = ["^HUGO_"]
 
+# llms (llms.txt) and markdown (index.md next to each page) come from the theme; llmsfull is ours.
+# No rss: the site disables it.
+[outputFormats]
+  # the theme's format with `ugly` off: /guides/newsletter/index.md, not /guides/newsletter.md
+  [outputFormats.markdown]
+    name = "markdown"
+    baseName = "index"
+    mediaType = "text/markdown"
+    isPlainText = true
+    ugly = false
+  [outputFormats.llmsfull]
+    name = "llmsfull"
+    baseName = "llms-full"
+    mediaType = "text/plain"
+    isPlainText = true
+
 [outputs]
-  home = ["html"]
-  section = ["html"]
-  page = ["html"]
+  home = ["html", "llms", "llmsfull"]
+  section = ["html", "markdown"]
+  page = ["html", "markdown"]
 
 [params]
   description = "Email for Convex, both ways. Send and receive email in Convex, on Resend or Amazon SES: inboxes, support desks and reply-by-email in your app."
@@ -81,7 +97,7 @@ timeout = "120s"
     width = "wide"
     displayPagination = false
     [params.page.contextMenu]
-      enable = false
+      enable = true # "Copy page" copies the markdown copy (index.md)
   [params.footer]
     enable = true
     displayCopyright = false

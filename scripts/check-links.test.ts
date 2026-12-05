@@ -358,6 +358,97 @@ describe("analytics", () => {
   );
 });
 
+describe("pages for AI coding assistants", () => {
+  test(
+    "llms.txt lists every page, llms-full.txt has them all in nav order, and each page has an index.md with absolute links",
+    () => {
+      const repo = fixtureRepo({
+        "docs/delivery-events.md":
+          "# Delivery events\n\nWhat happens to events. More text.\n",
+        "docs/guides/README.md": "# Guides\n\nWalkthroughs.\n",
+        "docs/guides/newsletter.md": [
+          "# Newsletter",
+          "",
+          "People subscribe. Then you send.",
+          "",
+          "Code is [`newsletter.ts`](../../example/convex/guides/newsletter.ts); see [Unsubscribe](../delivery-events.md#unsubscribe), [all guides](README.md) and [the top](#top).",
+          "",
+          "```ts",
+          "const kept = list[0](../not-a-link.md);",
+          "```",
+          "",
+        ].join("\n"),
+      });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const pub = (path: string) =>
+        readFileSync(join(site, "public", path), "utf8");
+
+      // llms.txt: title, summary, then one entry per page
+      const llms = pub("llms.txt");
+      const lines = llms.split("\n");
+      expect(lines[0]).toBe("# convex-email");
+      expect(lines[2]).toStartWith("> Email for Convex, both ways.");
+      const entries = lines.filter((line) => line.startsWith("- ["));
+      const pages = [
+        "delivery-events",
+        "guides",
+        "guides/newsletter",
+        "changelog",
+      ];
+      expect(entries).toHaveLength(pages.length);
+      expect(llms).toContain(
+        "- [Newsletter](https://convex-email.dev/guides/newsletter/index.md): People subscribe.",
+      );
+      expect(llms).toContain("\n## Guides\n");
+      // every entry's markdown copy is a built file; the homepage is not listed
+      for (const entry of entries) {
+        const url = entry.match(
+          /\]\(https:\/\/convex-email\.dev\/([^)]*)\)/,
+        )?.[1];
+        expect(existsSync(join(site, "public", url ?? "missing"))).toBe(true);
+      }
+      expect(existsSync(join(site, "public/index.md"))).toBe(false);
+
+      // llms-full.txt: every title, in nav order, no homepage shortcodes
+      const full = pub("llms-full.txt");
+      const at = ["Delivery events", "Guides", "Newsletter", "Changelog"].map(
+        (t) => full.indexOf(`\ntitle: "${t}"\nurl: https://convex-email.dev/`),
+      );
+      expect(at.every((i) => i > 0)).toBe(true);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(full).not.toContain("{{<");
+      expect(full).not.toContain("hextra/");
+
+      // the markdown copy: absolute links, code blocks untouched, docs links point at pages
+      const md = pub("guides/newsletter/index.md");
+      expect(md).toStartWith("# Newsletter\n");
+      expect(md.replace(/```[\s\S]*?```/g, "")).not.toMatch(
+        /\]\((?!https?:\/\/)[^)#][^)]*\)/,
+      );
+      expect(md).toContain(
+        "](https://github.com/sayedhfatimi/convex-email/blob/main/example/convex/guides/newsletter.ts)",
+      );
+      expect(md).toContain(
+        "](https://convex-email.dev/delivery-events/#unsubscribe)",
+      );
+      expect(md).toContain("](https://convex-email.dev/guides/)");
+      expect(md).toContain(
+        "](https://convex-email.dev/guides/newsletter/#top)",
+      );
+      expect(md).toContain("list[0](../not-a-link.md)");
+      expect(full).toContain(
+        "](https://convex-email.dev/delivery-events/#unsubscribe)",
+      );
+
+      // no feed (the fixture has no pages for the homepage's links, so check-links is not run here)
+      expect(existsSync(join(site, "public/index.xml"))).toBe(false);
+    },
+    { timeout: 60_000 },
+  );
+});
+
 /** A one-commit git repo (branch `main`) shaped like convex-email, plus `files`. */
 function fixtureRepo(files: Record<string, string>): string {
   const repo = fixture({

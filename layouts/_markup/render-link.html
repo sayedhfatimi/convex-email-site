@@ -1,38 +1,7 @@
-{{- /* Docs links are relative paths in convex-email (GitHub style), resolved against the page's
-       file in the repo (`repoPath` front matter, from prepare-content.sh):
-       - inside docs/: a `.md` file → its page (README.md → its folder); anything else → that
-         path on the site;
-       - outside docs/ (example code, the README, CHANGELOG.md) → the file on GitHub at the
-         built ref;
-       - absolute URLs, `/paths` and `#fragments` pass through. */ -}}
-{{- $dest := .Destination -}}
-{{- $url := urls.Parse .Destination -}}
-{{- if and (not $url.IsAbs) (not (hasPrefix .Destination "/")) $url.Path -}}
-  {{- $repoPath := .Page.Params.repoPath | default (path.Join "docs" .Page.File.Path) -}}
-  {{- $target := path.Join (path.Dir $repoPath) $url.Path -}}
-  {{- $fragment := cond (ne $url.Fragment "") (printf "#%s" $url.Fragment) "" -}}
-  {{- if or (eq $target "docs") (hasPrefix $target "docs/") -}}
-    {{- $sitePath := strings.TrimPrefix "/" (strings.TrimPrefix "docs" $target) -}}
-    {{- if strings.HasSuffix $sitePath ".md" -}}
-      {{- $p := strings.TrimSuffix ".md" $sitePath -}}
-      {{- if eq (path.Base $p) "README" }}{{ $p = path.Dir $p }}{{ end -}}
-      {{- $p = path.Join "/" $p -}}
-      {{- with site.GetPage $p -}}
-        {{- $dest = printf "%s%s" .RelPermalink $fragment -}}
-      {{- else -}}
-        {{- warnf "unresolved link %q in %s" $.Destination $repoPath -}}
-        {{- $dest = printf "%s/%s" (strings.TrimSuffix "/" $p) $fragment -}}
-      {{- end -}}
-    {{- else -}}
-      {{- $trailing := cond (hasSuffix $url.Path "/") "/" "" -}}
-      {{- $dest = printf "%s%s%s" (path.Join "/" $sitePath) $trailing $fragment | replaceRE "^//" "/" -}}
-    {{- end -}}
-  {{- else -}}
-    {{- $ref := hugo.Data.build.ref -}}
-    {{- if not $ref }}{{ errorf "data/build.json has no ref: run scripts/prepare-content.sh" }}{{ end -}}
-    {{- $dest = printf "https://github.com/sayedhfatimi/convex-email/blob/%s/%s%s" $ref $target $fragment -}}
-  {{- end -}}
-{{- end -}}
+{{- /* Docs links are relative paths in convex-email (GitHub style); partials/link-target.html
+       maps them to site pages or GitHub (the markdown copies share it). Absolute URLs, `/paths`
+       and `#fragments` pass through. */ -}}
+{{- $dest := partial "link-target.html" (dict "dest" .Destination "page" .Page) -}}
 {{- $external := hasPrefix $dest "http" -}}
 <a href="{{ $dest | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $external }} target="_blank" rel="noopener"{{ end }}>{{ .Text | safeHTML }}</a>
 {{- /**/ -}}
