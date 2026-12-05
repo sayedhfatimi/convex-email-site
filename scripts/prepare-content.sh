@@ -8,15 +8,17 @@
 #   content/_index.md   the homepage, from home/_index.md when the site has one
 #   content/changelog/  CHANGELOG.md, titled by its first `# heading`
 #   static/brand/       docs/brand/ (logos, icon, link previews)
-#   data/build.json     { ref, version (package.json at the ref), commit }
+#   assets/brand/       icon-512.png again, for Hugo to resize into the favicons
+#   data/build.json     { ref, version (package.json at the ref), commit, siteCommit (this repo's
+#                       HEAD, "unknown" outside a git checkout of it), builtAt (UTC date) }
 #   CE_REF  the ref src/ was cloned at (required)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${CE_REF:?set CE_REF to the convex-email ref in src/}"
 EDIT_BASE="https://github.com/sayedhfatimi/convex-email/edit/main"
 
-rm -rf content static/brand data/build.json
-mkdir -p content static/brand data
+rm -rf content static/brand assets/brand data/build.json
+mkdir -p content static/brand assets/brand data
 
 # front_matter <title> <weight> <repo path>: YAML with JSON-quoted strings (valid YAML).
 front_matter() {
@@ -65,7 +67,16 @@ changelog_title=$(grep -m1 -E '^# ' src/CHANGELOG.md | sed -E 's/^#[[:space:]]+/
 { front_matter "${changelog_title:-Changelog}" 1000 CHANGELOG.md; strip_comments src/CHANGELOG.md; } > content/changelog/_index.md
 
 [ -d src/docs/brand ] && find src/docs/brand -maxdepth 1 -type f ! -name '*.md' -exec cp {} static/brand/ \;
+[ -f src/docs/brand/icon-512.png ] && cp src/docs/brand/icon-512.png assets/brand/
 
+# This repo's commit, only when this folder is the top of its own checkout (not a copy inside
+# another repo, as in the tests' temp dirs).
+site_commit=unknown
+if [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ]; then
+  site_commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
+fi
 jq -n --arg ref "$CE_REF" --arg version "$(jq -r .version src/package.json)" \
-  --arg commit "$(git -C src rev-parse HEAD)" '{ref: $ref, version: $version, commit: $commit}' > data/build.json
+  --arg commit "$(git -C src rev-parse HEAD)" --arg siteCommit "$site_commit" \
+  --arg builtAt "$(date -u +%F)" \
+  '{ref: $ref, version: $version, commit: $commit, siteCommit: $siteCommit, builtAt: $builtAt}' > data/build.json
 echo "prepared content from convex-email $CE_REF ($(git -C src rev-parse --short HEAD)): $(find content -name '*.md' | wc -l) pages"

@@ -1,0 +1,15 @@
+{{- /* The footer on every page: which convex-email release these docs are for (data/build.json,
+       written by prepare-content.sh), when they were built, and from which commits. */ -}}
+{{- with hugo.Data.build -}}
+<div class="ce-footer">
+  <p>
+    <a href="https://github.com/sayedhfatimi/convex-email/tree/{{ .ref }}" target="_blank" rel="noreferrer">Docs for v{{ .version }}</a>
+    · built {{ .builtAt }}
+    <small class="ce-footer-commits">
+      · convex-email <a href="https://github.com/sayedhfatimi/convex-email/commit/{{ .commit }}" target="_blank" rel="noreferrer"><code>{{ substr .commit 0 7 }}</code></a>
+      · site <code>{{ substr .siteCommit 0 7 }}</code>
+    </small>
+  </p>
+  <p class="ce-footer-valeon">A Valeon project</p>
+</div>
+{{- end -}}

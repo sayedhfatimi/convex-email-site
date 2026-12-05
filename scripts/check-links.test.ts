@@ -108,6 +108,7 @@ const SITE_FILES = [
   "scripts",
   "themes",
   "home",
+  "assets",
 ];
 
 /**
@@ -141,9 +142,25 @@ describe("build", () => {
   test(
     "renders v0.1.8: links that leave docs/ point at GitHub at the ref, the rest stay on the site",
     () => {
-      const { code, out, site } = build({ CE_REF: "v0.1.8" });
+      const { code, out, site } = build({
+        CE_REF: "v0.1.8",
+        HUGO_CF_BEACON_TOKEN: "",
+      });
       expect(out).not.toContain("ERROR");
       expect(code).toBe(0);
+
+      const home = readFileSync(join(site, "public/index.html"), "utf8");
+      expect(home).toContain("Email for Convex, both ways.");
+      expect(home).toContain(
+        `<meta property="og:image" content="https://convex-email.dev/brand/convex-email-og-light.png">`,
+      );
+      expect(home).not.toContain("cloudflareinsights");
+      // the footer: the release these docs are for, and the commits they were built from
+      expect(home).toContain(
+        `<a href="https://github.com/sayedhfatimi/convex-email/tree/v0.1.8" target="_blank" rel="noreferrer">Docs for v0.1.8</a>`,
+      );
+      expect(home).toContain("site <code>unknown</code>"); // a temp copy isn't a checkout
+      expect(home).toContain("A Valeon project");
 
       const desk = readFileSync(
         join(site, "public/guides/support-desk/index.html"),
@@ -187,8 +204,13 @@ describe("build", () => {
       const data = JSON.parse(
         readFileSync(join(site, "data/build.json"), "utf8"),
       );
-      expect(data).toMatchObject({ ref: "v0.1.8", version: "0.1.8" });
+      expect(data).toMatchObject({
+        ref: "v0.1.8",
+        version: "0.1.8",
+        siteCommit: "unknown",
+      });
       expect(data.commit).toMatch(/^[0-9a-f]{40}$/);
+      expect(data.builtAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     },
     { timeout: 180_000 },
   );
@@ -234,6 +256,35 @@ describe("build", () => {
       );
       expect(desk).not.toContain("sample: condensed");
       expect(desk).toContain("kept: inside a code block");
+    },
+    { timeout: 60_000 },
+  );
+});
+
+describe("analytics", () => {
+  test(
+    "the Cloudflare beacon is on the page only when HUGO_CF_BEACON_TOKEN is set, without integrity=",
+    () => {
+      const repo = fixtureRepo({
+        "docs/guides/support-desk.md": "# Build a support desk\n",
+      });
+      const { code, out, site } = build({
+        CE_REF: "main",
+        CE_REPO: repo,
+        HUGO_CF_BEACON_TOKEN: "t0ken",
+      });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const desk = readFileSync(
+        join(site, "public/guides/support-desk/index.html"),
+        "utf8",
+      );
+      expect(desk).toContain(
+        `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "t0ken"}'></script>`,
+      );
+      const beacon = desk.match(/<script[^>]*cloudflareinsights[^>]*>/g);
+      expect(beacon).toHaveLength(1);
+      expect(beacon?.[0]).not.toContain("integrity=");
     },
     { timeout: 60_000 },
   );

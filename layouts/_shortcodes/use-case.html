@@ -1,0 +1,28 @@
+{{- /*
+A homepage card for one thing you can build: the title links to its guide, and the text (markdown)
+may hold links of its own, which Hextra's feature-card can't (the whole card is one <a>).
+
+@param {string} title     the card's title
+@param {string} link      a site path (`/guides/support-desk/`, `#fragment` allowed) or a URL
+@param {string} fallback  a site path used when `link`'s page isn't in the built ref
+                          (a guide newer than the release); with neither, the title isn't a link
+
+@example {{< use-case title="Support desk" link="/guides/support-desk/" >}}Mail becomes tickets.{{< /use-case >}}
+*/ -}}
+{{- $href := "" -}}
+{{- range slice (.Get "link") (.Get "fallback") -}}
+  {{- if and (not $href) . -}}
+    {{- $path := strings.TrimSuffix "/" (index (split . "#") 0) -}}
+    {{- if or (hasPrefix . "http") (site.GetPage $path) -}}
+      {{- $href = . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+<div class="ce-use-case hextra-feature-card not-prose hx:block hx:relative hx:overflow-hidden hx:rounded-3xl hx:border hx:border-gray-200 hx:dark:border-neutral-800 hx:before:pointer-events-none hx:before:absolute hx:before:inset-0 hx:before:bg-glass-gradient">
+  <div class="hx:relative hx:w-full hx:p-6">
+    <h3 class="hx:text-2xl hx:font-medium hx:leading-6 hx:mb-2">
+      {{- with $href }}<a href="{{ cond (hasPrefix . "/") (relURL .) . }}">{{ $.Get "title" }}</a>{{ else }}{{ $.Get "title" }}{{ end -}}
+    </h3>
+    <p class="hx:text-gray-500 hx:dark:text-gray-400 hx:text-sm hx:leading-6">{{ .Inner | strings.TrimSpace | .Page.RenderString }}</p>
+  </div>
+</div>
