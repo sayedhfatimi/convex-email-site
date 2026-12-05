@@ -6,6 +6,9 @@
 #     the demo's HTML or a 404 before cutover, means "deploy");
 #   - pushes to main (theme, template and script changes) and workflow_dispatch: always deploy.
 # Secrets: CLOUDFLARE_API_TOKEN, CF_BEACON_TOKEN. Variables: CLOUDFLARE_ACCOUNT_ID, AUTO_DEPLOY.
+# AUTO_DEPLOY stays unset until convex-email.dev serves this Worker: before that the apex never
+# returns the new version.txt, so every scheduled run would redeploy. GitHub disables scheduled
+# workflows in a public repo after 60 days without repository activity; re-enable it in Actions.
 name: deploy
 
 on:
@@ -17,12 +20,6 @@ on:
 
 permissions:
   contents: read
-
-# One deploy at a time; GitHub keeps only the newest pending run. preview.yml has its own group, so
-# a preview never replaces a pending deploy.
-concurrency:
-  group: convex-email-site-deploy
-  cancel-in-progress: false
 
 jobs:
   # Decides whether to deploy, and which tag. A scheduled run with auto-deploy off stops here,
@@ -91,6 +88,14 @@ jobs:
   deploy:
     needs: check
     if: needs.check.outputs.deploy == 'true'
+    # One deploy at a time. The group lives on this job, not the workflow: GitHub keeps one pending
+    # run per group and cancels the older pending one, so a scheduled run that decides not to deploy
+    # (this job skipped by its `if:`) must never take the slot and cancel a queued push or dispatch
+    # deploy. cancel-in-progress false: a running deploy is never cancelled. preview.yml has its own
+    # group, so a preview never replaces a pending deploy either.
+    concurrency:
+      group: convex-email-site-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
