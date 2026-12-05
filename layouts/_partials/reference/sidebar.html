@@ -29,7 +29,8 @@
 {{- end -}}
 
 {{- with site.GetPage "/get-started" }}
-  <li>{{ template "sidebar-item-link" dict "active" false "open" false "title" "‹ Docs" "link" .RelPermalink }}</li>
+  {{- /* convex-email: ce-ref-back lets the stylesheet size this link without matching its href (the mobile navbar's Docs link shares it) */}}
+  <li class="ce-ref-back">{{ template "sidebar-item-link" dict "active" false "open" false "title" "‹ Docs" "link" .RelPermalink }}</li>
 {{- end -}}
 
 {{- with $section }}
