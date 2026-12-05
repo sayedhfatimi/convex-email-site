@@ -129,22 +129,26 @@ timeout = "120s"
     pageRef = "/guides"
     weight = 2
   [[menu.main]]
-    name = "Changelog"
-    pageRef = "/changelog"
+    name = "Reference"
+    pageRef = "/reference"
     weight = 3
   [[menu.main]]
-    name = "Search"
+    name = "Changelog"
+    pageRef = "/changelog"
     weight = 4
+  [[menu.main]]
+    name = "Search"
+    weight = 5
     [menu.main.params]
       type = "search"
   [[menu.main]]
     name = "GitHub"
     url = "https://github.com/sayedhfatimi/convex-email"
-    weight = 5
+    weight = 6
     [menu.main.params]
       icon = "github"
   [[menu.main]]
     name = "Theme"
-    weight = 6
+    weight = 7
     [menu.main.params]
       type = "theme-toggle"
