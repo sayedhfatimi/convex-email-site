@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import {
+  cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -99,15 +101,39 @@ describe("check-links", () => {
   });
 });
 
-/** Runs scripts/build.sh with the given env; the build writes src/, content/ and public/ here. */
+const SITE_FILES = [
+  "hugo.toml",
+  "nav.json",
+  "layouts",
+  "scripts",
+  "themes",
+  "home",
+];
+
+/**
+ * Runs scripts/build.sh in a temp copy of the site, so the repo's own src/, content/, public/,
+ * static/brand/ and data/ are never touched. Returns the copy's dir with the build's output.
+ */
 function build(env: Record<string, string>) {
-  const run = Bun.spawnSync(["scripts/build.sh"], {
-    cwd: root,
-    env: { ...process.env, ...env },
+  const site = tempDir();
+  for (const name of SITE_FILES) {
+    if (existsSync(join(root, name))) {
+      cpSync(join(root, name), join(site, name), { recursive: true });
+    }
+  }
+  const pinned = join(root, ".bin/hugo");
+  const run = Bun.spawnSync([join(site, "scripts/build.sh")], {
+    cwd: site,
+    env: {
+      ...process.env,
+      ...(existsSync(pinned) ? { HUGO: pinned } : {}),
+      ...env,
+    },
   });
   return {
     code: run.exitCode,
     out: run.stdout.toString() + run.stderr.toString(),
+    site,
   };
 }
 
@@ -115,12 +141,12 @@ describe("build", () => {
   test(
     "renders v0.1.8: links that leave docs/ point at GitHub at the ref, the rest stay on the site",
     () => {
-      const { code, out } = build({ CE_REF: "v0.1.8" });
+      const { code, out, site } = build({ CE_REF: "v0.1.8" });
       expect(out).not.toContain("ERROR");
       expect(code).toBe(0);
 
       const desk = readFileSync(
-        join(root, "public/guides/support-desk/index.html"),
+        join(site, "public/guides/support-desk/index.html"),
         "utf8",
       );
       expect(desk).toContain(
@@ -137,7 +163,7 @@ describe("build", () => {
       );
 
       const inbox = readFileSync(
-        join(root, "public/guides/team-inbox/index.html"),
+        join(site, "public/guides/team-inbox/index.html"),
         "utf8",
       );
       expect(inbox).toContain(
@@ -145,7 +171,7 @@ describe("build", () => {
       );
 
       const guides = readFileSync(
-        join(root, "public/guides/index.html"),
+        join(site, "public/guides/index.html"),
         "utf8",
       );
       expect(guides).toContain(
@@ -153,13 +179,13 @@ describe("build", () => {
       );
 
       const changelog = readFileSync(
-        join(root, "public/changelog/index.html"),
+        join(site, "public/changelog/index.html"),
         "utf8",
       );
       expect(changelog).toContain("<title>Changelog – convex-email</title>");
 
       const data = JSON.parse(
-        readFileSync(join(root, "data/build.json"), "utf8"),
+        readFileSync(join(site, "data/build.json"), "utf8"),
       );
       expect(data).toMatchObject({ ref: "v0.1.8", version: "0.1.8" });
       expect(data.commit).toMatch(/^[0-9a-f]{40}$/);
@@ -199,11 +225,11 @@ describe("build", () => {
           "",
         ].join("\n"),
       });
-      const { code, out } = build({ CE_REF: "main", CE_REPO: repo });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
       expect(out).not.toContain("ERROR");
       expect(code).toBe(0);
       const desk = readFileSync(
-        join(root, "public/guides/support-desk/index.html"),
+        join(site, "public/guides/support-desk/index.html"),
         "utf8",
       );
       expect(desk).not.toContain("sample: condensed");
