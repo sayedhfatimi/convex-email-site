@@ -484,6 +484,50 @@ describe("reference layout", () => {
     expect(item).not.toContain("hextra-sidebar-collapsible-button");
     expect(docs).toContain(`href="/guides/newsletter/"`);
   });
+
+  test(
+    "a decimal default stays whole; an unclosed paren never makes a row",
+    () => {
+      const repo = fixtureRepo({
+        "docs/reference/README.md": "# API reference\n\nThe exports.\n",
+        "docs/reference/sending.md": [
+          "# Sending",
+          "",
+          "## `send`",
+          "",
+          "**Parameters:**",
+          "",
+          "- `factor` (`number`), default 1.5. How much to back off.",
+          "- `ratio` (number), optional. Defaults to 0.25. The share kept.",
+          "",
+          "## `retry`",
+          "",
+          "**Notes:**",
+          "",
+          "- `mode` (see below",
+          "",
+          "Prose after the list ends here).",
+          "",
+        ].join("\n"),
+      });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const sending = readFileSync(
+        join(site, "public/reference/sending/index.html"),
+        "utf8",
+      );
+      expect(sending).toContain(
+        `<code class="ce-name">factor</code><span class="ce-type">number</span><span class="ce-default">default 1.5</span></span>How much to back off.`,
+      );
+      expect(sending).toContain(
+        `<code class="ce-name">ratio</code><span class="ce-type">number</span><span class="ce-default">default 0.25</span><span class="ce-qual">optional</span></span>The share kept.`,
+      );
+      expect(sending).toContain("<li><code>mode</code> (see below</li>");
+      expect(sending).not.toContain(`<code class="ce-name">mode</code>`);
+    },
+    { timeout: 60_000 },
+  );
 });
 
 describe("descriptions", () => {
