@@ -68,6 +68,9 @@ jobs:
       - name: Check links
         run: bun scripts/check-links.ts public
 
+      - name: Check the API reference layout
+        run: bun scripts/check-reference.ts public
+
       - name: Upload the preview version
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

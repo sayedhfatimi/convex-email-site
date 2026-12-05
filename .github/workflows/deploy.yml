@@ -151,6 +151,15 @@ jobs:
       - name: Check links
         run: bun scripts/check-links.ts public
 
+      # A warning, not a gate: an unrecognised reference entry renders as plain text, which is
+      # worse than a deploy that is blocked on a layout nit. The problems go in the job summary.
+      - name: Check the API reference layout
+        id: layout
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bun scripts/check-reference.ts public | tee "$RUNNER_TEMP/reference-layout.txt"
+
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -161,9 +170,21 @@ jobs:
       - name: Summary
         env:
           SITE_SHA: ${{ github.sha }}
+          LAYOUT_OUTCOME: ${{ steps.layout.outcome }}
         run: |
           commit=$(jq -r .commit data/build.json)
           {
             echo "### Deployed convex-email $TAG"
             echo "convex-email commit \`${commit:0:7}\`, site commit \`${SITE_SHA:0:7}\`, $(find public -name index.html | wc -l) pages."
           } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$LAYOUT_OUTCOME" = failure ]; then
+            {
+              echo "### Reference layout check"
+              echo "The deploy went ahead, but the check found problems:"
+              echo '```'
+              cat "$RUNNER_TEMP/reference-layout.txt"
+              echo '```'
+              echo "Unrecognised entries render as plain text; add a tracker item."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::the API reference layout check found problems (see the job summary)"
+          fi

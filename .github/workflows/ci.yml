@@ -64,5 +64,8 @@ jobs:
       - name: Check links
         run: bun scripts/check-links.ts public
 
+      - name: Check the API reference layout
+        run: bun scripts/check-reference.ts public
+
       - name: Check the Worker config (dry run)
         run: bunx wrangler deploy --dry-run
