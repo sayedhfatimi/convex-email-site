@@ -389,6 +389,100 @@ describe("reference layout", () => {
     expect(md).toContain("**Parameters:**");
     expect(md).not.toContain("ce-");
   });
+
+  /** The sidebar's `<ul>` whose class list has `cls`, nested lists and all. */
+  function sidebarList(html: string, cls: string): string {
+    const open = new RegExp(`<ul class="[^"]*(?:^|\\s)${cls}(?:\\s|")`).exec(
+      html,
+    );
+    if (!open) return "";
+    const tags = /<ul[\s>]|<\/ul>/g;
+    tags.lastIndex = open.index + 1;
+    let depth = 1;
+    for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+      depth += tag[0] === "</ul>" ? -1 : 1;
+      if (depth === 0) return html.slice(open.index, tag.index + 5);
+    }
+    return "";
+  }
+  /** The opening `<a …>` tag that links to `href`. */
+  const anchor = (html: string, href: string) =>
+    new RegExp(`<a\\s[^>]*href="${href}"[^>]*>`).exec(html)?.[0] ?? "";
+
+  test("the reference has its own sidebar; the docs sidebar links to it once (v0.1.11)", () => {
+    const sending = pub("reference/sending/index.html");
+    const desktop = sidebarList(sending, "hx:max-md:hidden");
+    expect(desktop).toMatch(/^<ul class="[^"]*\bce-ref-side\b/);
+    expect(desktop).toMatch(
+      /href="\/get-started\/"[^>]*>\s*<span[^>]*>‹ Docs</,
+    );
+    expect(desktop).toContain("API reference");
+    expect(desktop).toMatch(
+      /href="\/reference\/"[^>]*>\s*<span[^>]*>Overview</,
+    );
+    const pages = [
+      "email-client",
+      "mounting",
+      "sending",
+      "inbound",
+      "suppressions-and-unsubscribes",
+      "http-handlers",
+      "hooks",
+      "housekeeping",
+      "types",
+      "testing",
+    ].map((name) => desktop.indexOf(`href="/reference/${name}/"`));
+    expect(pages.every((at) => at > 0)).toBe(true);
+    expect(pages).toEqual([...pages].sort((a, b) => a - b));
+    expect(desktop).toMatch(/href="#send"[^>]*>\s*<code>send<\/code>/);
+    expect(desktop).toMatch(
+      /href="#attachmenturl"[^>]*>\s*<code>attachmentUrl<\/code>/,
+    );
+    expect(desktop).toMatch(/<ul class="ce-ref-entries">/);
+    expect(anchor(desktop, "#send")).toContain("ce-ref-entry");
+    expect(desktop).not.toContain(`href="/guides/"`);
+    expect(anchor(desktop, "/reference/sending/")).toContain(
+      "hextra-sidebar-active-item",
+    );
+    expect(anchor(desktop, "/reference/mounting/")).not.toContain(
+      "hextra-sidebar-active-item",
+    );
+
+    // a level-3 entry (`### \`suppressions.list\``, anchor #suppressionslist) is a sub-entry
+    const suppressions = sidebarList(
+      pub("reference/suppressions-and-unsubscribes/index.html"),
+      "hx:max-md:hidden",
+    );
+    expect(anchor(suppressions, "#suppressionslist")).toContain(
+      "ce-ref-entry-sub",
+    );
+    expect(anchor(suppressions, "#suppressions")).not.toContain(
+      "ce-ref-entry-sub",
+    );
+
+    const mobile = sidebarList(sending, "hx:md:hidden");
+    expect(mobile).toMatch(/^<ul class="[^"]*\bce-ref-side\b/);
+    for (const link of [
+      "/get-started/",
+      "/guides/",
+      "/reference/",
+      "/changelog/",
+    ])
+      expect(mobile).toContain(`href="${link}"`);
+    expect(mobile).toMatch(/href="#send"[^>]*>\s*<code>send<\/code>/);
+
+    const docs = sidebarList(pub("sending/index.html"), "hx:max-md:hidden");
+    expect(docs).not.toContain("ce-ref-side");
+    expect(docs.split(`href="/reference/"`)).toHaveLength(2);
+    expect(docs).not.toContain(`href="/reference/sending/"`);
+    const at = docs.indexOf(`href="/reference/"`);
+    const item = docs.slice(
+      docs.lastIndexOf("<li", at),
+      docs.indexOf("</li>", at),
+    );
+    expect(item).not.toContain("hextra-sidebar-collapsible-button");
+    expect(docs).toContain(`href="/guides/newsletter/"`);
+  });
 });
 
 describe("descriptions", () => {
