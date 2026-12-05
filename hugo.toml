@@ -1,0 +1,100 @@
+# convex-email.dev on Hugo + Hextra v0.13.0. The content is built, not written here:
+# scripts/prepare-content.sh fills content/ from a convex-email ref (docs/, CHANGELOG.md).
+baseURL = "https://convex-email.dev/"
+title = "convex-email"
+theme = "hextra"
+enableRobotsTXT = true
+disableKinds = ["taxonomy", "term", "rss"]
+enableGitInfo = false
+timeout = "120s"
+
+# Hextra roots the sidebar at the home page only when the home page is a `docs` page; otherwise
+# each section gets a sidebar of its own. Site URLs mirror docs/ (no /docs/ prefix), so the whole
+# tree hangs off the home page.
+[[cascade]]
+  type = "docs"
+  [cascade.target]
+    kind = "home"
+
+[markup]
+  [markup.goldmark]
+    [markup.goldmark.renderer]
+      unsafe = true # GitHub renders inline HTML in the docs too; comments stay comments
+    [markup.goldmark.parser]
+      autoHeadingIDType = "github" # heading links match GitHub slugs
+    [markup.goldmark.extensions]
+      [markup.goldmark.extensions.passthrough]
+        enable = false # `$` is money, never maths
+  [markup.tableOfContents]
+    startLevel = 2
+    endLevel = 3
+  [markup.highlight]
+    noClasses = false
+
+[security]
+  [security.funcs]
+    getenv = ["^HUGO_"]
+
+[outputs]
+  home = ["html"]
+  section = ["html"]
+  page = ["html"]
+
+[params]
+  description = "Email for Convex, both ways."
+  displayUpdatedDate = false
+  [params.navbar]
+    displayTitle = true
+    displayLogo = false
+    width = "wide"
+  [params.page]
+    width = "wide"
+    displayPagination = false
+    [params.page.contextMenu]
+      enable = false
+  [params.footer]
+    enable = true
+    displayCopyright = false
+    displayPoweredBy = false
+    width = "wide"
+  [params.theme]
+    default = "system"
+    displayToggle = true
+  [params.search]
+    enable = true
+    type = "flexsearch"
+    [params.search.flexsearch]
+      index = "content"
+      tokenize = "forward"
+  [params.toc]
+    displayTags = false
+  # Each page's `editURL` front matter (written by prepare-content.sh) points at its file in
+  # convex-email; the base would point at the renamed `_index.md`.
+  [params.editURL]
+    enable = true
+
+[menu]
+  [[menu.main]]
+    name = "Guides"
+    pageRef = "/guides"
+    weight = 1
+  [[menu.main]]
+    name = "Changelog"
+    pageRef = "/changelog"
+    weight = 2
+  [[menu.main]]
+    name = "Search"
+    weight = 3
+    [menu.main.params]
+      type = "search"
+  [[menu.main]]
+    name = "GitHub"
+    url = "https://github.com/sayedhfatimi/convex-email"
+    weight = 4
+    [menu.main.params]
+      icon = "github"
+  [[menu.main]]
+    name = "Theme"
+    weight = 5
+    [menu.main.params]
+      type = "theme-toggle"

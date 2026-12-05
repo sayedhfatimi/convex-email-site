@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Fills the Hugo inputs from the convex-email clone in src/ (never edits src/):
+#   content/            every docs/**/*.md except docs/README.md (GitHub's index) and docs/brand/;
+#                       README.md becomes _index.md; front matter {title, weight, editURL,
+#                       repoPath} from nav.json, keyed by the path under docs/. A page missing
+#                       from nav.json fails the build; a nav entry without a file is skipped.
+#                       Lines that are only an HTML comment are dropped (see strip_comments).
+#   content/_index.md   the homepage, from home/_index.md when the site has one
+#   content/changelog/  CHANGELOG.md, titled by its first `# heading`
+#   static/brand/       docs/brand/ (logos, icon, link previews)
+#   data/build.json     { ref, version (package.json at the ref), commit }
+#   CE_REF  the ref src/ was cloned at (required)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${CE_REF:?set CE_REF to the convex-email ref in src/}"
+EDIT_BASE="https://github.com/sayedhfatimi/convex-email/edit/main"
+
+rm -rf content static/brand data/build.json
+mkdir -p content static/brand data
+
+# front_matter <title> <weight> <repo path>: YAML with JSON-quoted strings (valid YAML).
+front_matter() {
+  jq -rn --arg title "$1" --argjson weight "$2" --arg path "$3" --arg base "$EDIT_BASE" \
+    '"---\ntitle: \($title | @json)\nweight: \($weight)\neditURL: \("\($base)/\($path)" | @json)\nrepoPath: \($path | @json)\n---"'
+}
+
+# strip_comments <file>: drops lines that are only an HTML comment (`<!-- sample: condensed -->`,
+# `<!-- START/END: … -->`), outside code blocks. They guide the repo's checks; GitHub hides them.
+strip_comments() {
+  awk '/^[[:space:]]*(```|~~~)/ { fence = !fence }
+       !fence && /^[[:space:]]*<!--.*-->[[:space:]]*$/ { next }
+       { print }' "$1"
+}
+
+missing=()
+while IFS= read -r -d '' file; do
+  rel="${file#src/docs/}"
+  case "$rel" in README.md | brand/*) continue ;; esac
+  dest="content/$rel"
+  if [[ "$rel" == *.md ]]; then
+    entry=$(jq -c --arg p "$rel" '.[$p] // empty' nav.json)
+    if [ -z "$entry" ]; then
+      missing+=("docs/$rel")
+      continue
+    fi
+    [ "$(basename "$rel")" = README.md ] && dest="$(dirname "$dest")/_index.md"
+    mkdir -p "$(dirname "$dest")"
+    { front_matter "$(jq -r .title <<<"$entry")" "$(jq -r .weight <<<"$entry")" "docs/$rel"; strip_comments "$file"; } > "$dest"
+  else
+    mkdir -p "$(dirname "$dest")"
+    cp "$file" "$dest"
+  fi
+done < <(find src/docs -type f -print0 | sort -z)
+
+if [ ${#missing[@]} -gt 0 ]; then
+  printf 'docs page(s) missing from nav.json (add a title and weight):\n' >&2
+  printf '  %s\n' "${missing[@]}" >&2
+  exit 1
+fi
+
+[ -f home/_index.md ] && cp home/_index.md content/_index.md
+
+mkdir -p content/changelog
+changelog_title=$(grep -m1 -E '^# ' src/CHANGELOG.md | sed -E 's/^#[[:space:]]+//; s/[[:space:]]+$//' || true)
+{ front_matter "${changelog_title:-Changelog}" 1000 CHANGELOG.md; strip_comments src/CHANGELOG.md; } > content/changelog/_index.md
+
+[ -d src/docs/brand ] && find src/docs/brand -maxdepth 1 -type f ! -name '*.md' -exec cp {} static/brand/ \;
+
+jq -n --arg ref "$CE_REF" --arg version "$(jq -r .version src/package.json)" \
+  --arg commit "$(git -C src rev-parse HEAD)" '{ref: $ref, version: $version, commit: $commit}' > data/build.json
+echo "prepared content from convex-email $CE_REF ($(git -C src rev-parse --short HEAD)): $(find content -name '*.md' | wc -l) pages"
