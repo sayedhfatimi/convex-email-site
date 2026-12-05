@@ -41,7 +41,10 @@
   "reference/mounting.md": { "title": "Mounting", "weight": 250 },
   "reference/sending.md": { "title": "Sending", "weight": 260 },
   "reference/inbound.md": { "title": "Inbound", "weight": 270 },
-  "reference/suppressions-and-unsubscribes.md": { "title": "Suppressions and unsubscribes", "weight": 280 },
+  "reference/suppressions-and-unsubscribes.md": {
+    "title": "Suppressions and unsubscribes",
+    "weight": 280
+  },
   "reference/http-handlers.md": { "title": "HTTP handlers", "weight": 290 },
   "reference/hooks.md": { "title": "Hooks and callbacks", "weight": 300 },
   "reference/housekeeping.md": { "title": "Housekeeping", "weight": 310 },
