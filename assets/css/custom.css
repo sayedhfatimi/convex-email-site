@@ -365,6 +365,17 @@
 .ce-ref .content li.ce-row:first-child {
   border-top: 0;
 }
+/* a plain item in a list of rows (a multi-name bullet, prose) has lost its bullet with the
+   rest of the list: it gets the row's spacing and rule, so it never reads as part of the row
+   above it (--ce-rule is set for both modes) */
+.ce-ref .content ul:has(> li.ce-row) > li:not(.ce-row) {
+  margin: 0;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--ce-rule);
+}
+.ce-ref .content ul:has(> li.ce-row) > li:not(.ce-row):first-child {
+  border-top: 0;
+}
 .ce-ref .content li.ce-row > ul {
   margin: 0.5rem 0 0.25rem;
   padding: 0 0.875rem;
