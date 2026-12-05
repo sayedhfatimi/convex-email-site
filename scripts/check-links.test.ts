@@ -417,6 +417,7 @@ describe("reference layout", () => {
       /href="\/get-started\/"[^>]*>\s*<span[^>]*>‹ Docs</,
     );
     expect(desktop).toContain("API reference");
+    expect(sending).toContain("ce-ref-back");
     expect(desktop).toMatch(
       /href="\/reference\/"[^>]*>\s*<span[^>]*>Overview</,
     );

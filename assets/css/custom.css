@@ -247,7 +247,7 @@
 }
 
 /* sidebar: back link, title, entries (the sidebar is outside .ce-ref) */
-.ce-ref-side a[href="/get-started/"] {
+.ce-ref-side > .ce-ref-back a[href] {
   font-size: 0.8125rem;
   color: var(--hx-color-gray-500);
 }
