@@ -1,0 +1,124 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { checkReference } from "./check-reference";
+
+const temps: string[] = [];
+afterAll(() => {
+  for (const dir of temps) rmSync(dir, { recursive: true, force: true });
+});
+
+/** Writes `files` (path → contents) under a fresh temp dir and returns the dir. */
+function fixture(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "ce-reference-test-"));
+  temps.push(dir);
+  for (const [path, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), contents);
+  }
+  return dir;
+}
+
+const page = (body: string) =>
+  `<!doctype html><html><body>${body}</body></html>`;
+const PATH = "reference/sending/index.html";
+const site = (body: string) => fixture({ [PATH]: page(body) });
+
+const label = (name: string) =>
+  `<p class="ce-label" data-label="${name}">${name}</p>\n`;
+const row = (name: string, type: string, rest = "") =>
+  `<li class="ce-row"><span class="ce-row-head"><code class="ce-name">${name}</code> <span class="ce-type">${type}</span></span>${rest}</li>`;
+
+describe("check-reference", () => {
+  test("passes a transformed page", () => {
+    const dir = site(
+      `<h2 class="ce-entry" id="send"><code>send</code></h2>` +
+        label("Parameters") +
+        `<ul>${row("to", "string")}${row(
+          "options",
+          "object",
+          `<ul>${row("cc", "string")}${row("bcc", "string")}</ul>`,
+        )}</ul>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("reports an entry heading without ce-entry", () => {
+    const dir = site(
+      `<h2 data-hextra-search-id="send"><code>send</code><span class="subheading-anchor" id="send"></span></h2>`,
+    );
+    const problems = checkReference(dir);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("entry heading without ce-entry: send");
+    expect(problems[0]).toStartWith(`/${PATH}: `);
+  });
+
+  test("ignores plain-text headings", () => {
+    const dir = site(
+      `<h2 data-hextra-search-id="constructor-options">Constructor options<span class="subheading-anchor" id="constructor-options"></span></h2>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("reports an untransformed label", () => {
+    const dir = site(`<p><strong>Errors:</strong></p>`);
+    const problems = checkReference(dir);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("label not transformed: Errors");
+  });
+
+  test("reports a Parameters item outside a row", () => {
+    const dir = site(
+      label("Parameters") +
+        `<ul>${row("from", "string")}<li><code>to</code> (string), later:</li></ul>`,
+    );
+    const problems = checkReference(dir);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("parameter not in a row: to (string)");
+    expect(problems[0]).toStartWith(`/${PATH}: `);
+  });
+
+  test("checks nested Parameters lists", () => {
+    const dir = site(
+      label("Parameters") +
+        `<ul>${row(
+          "options",
+          "object",
+          `<ul>${row("cc", "string")}<li><code>bcc</code> (string), nested</li></ul>`,
+        )}</ul>`,
+    );
+    const problems = checkReference(dir);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("parameter not in a row: bcc (string)");
+  });
+
+  test("does not check lists outside Parameters", () => {
+    const dir = site(
+      label("Returns") + `<ul><li><code>x</code> (y), z</li></ul>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("reports a row head without a name or type", () => {
+    const dir = site(
+      label("Parameters") +
+        `<ul><li class="ce-row"><span class="ce-row-head"><code class="ce-name">a</code></span></li></ul>`,
+    );
+    const problems = checkReference(dir);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("row without a type: a");
+  });
+
+  test("accepts definition rows", () => {
+    const dir = site(
+      label("Parameters") + `<ul><li class="ce-row ce-def">text</li></ul>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("reports a site with no reference pages", () => {
+    const dir = fixture({ "index.html": page("home") });
+    expect(checkReference(dir)).toEqual(["no reference pages"]);
+  });
+});
