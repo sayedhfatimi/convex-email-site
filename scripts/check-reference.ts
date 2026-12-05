@@ -1,6 +1,7 @@
 // Checks the layout of the built API reference pages (`reference/**/index.html`): every entry
 // heading carries `ce-entry`, no `**Label:**` paragraph is left untransformed, and every item in
-// a Parameters list (nested lists included) is a `ce-row` with a name and a type.
+// a Parameters list (nested lists included) is a `ce-row` with a name and a type. A Parameters
+// list is the first list after the label, before the next label or heading.
 //   bun scripts/check-reference.ts public
 // Exits non-zero and lists each problem as `/<page>: <message>`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -11,6 +12,8 @@ const PLAIN_LABEL = /<p>\s*<strong>([^<]*?):\s*<\/strong>\s*<\/p>/g;
 const PARAMETERS = /<p\b[^>]*\bdata-label\s*=\s*"Parameters"[^>]*>/g;
 const LIST_TOKEN = /<(\/?)(ul|li)\b([^>]*)>/g;
 const ROW_END = /<li\b|<\/li>|<ul\b|<\/ul>/;
+// what ends a label's section before its list opens: another label or a heading
+const SECTION_END = /\bdata-label\s*=|<h[1-6]\b/;
 
 function referencePages(root: string): string[] {
   const dir = join(root, "reference");
@@ -56,6 +59,9 @@ function checkPage(html: string): string[] {
   for (const label of html.matchAll(PARAMETERS)) {
     let depth = 0;
     const from = (label.index ?? 0) + label[0].length;
+    // a Parameters label with only text (no list of its own) owns no list further down
+    const list = html.slice(from).search(/<ul\b/);
+    if (list < 0 || SECTION_END.test(html.slice(from, from + list))) continue;
     for (const tok of html.slice(from).matchAll(LIST_TOKEN)) {
       const [, closing, tag, attrs = ""] = tok;
       if (tag === "ul") {

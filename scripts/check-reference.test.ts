@@ -100,6 +100,25 @@ describe("check-reference", () => {
     expect(checkReference(dir)).toEqual([]);
   });
 
+  test("a Parameters label with only text owns no list after the next label", () => {
+    const dir = site(
+      `<p class="ce-label" data-label="Parameters">Parameters</p><p>one argument.</p>\n` +
+        label("Behaviour") +
+        `<ul><li>It is called once.</li></ul>`,
+    );
+    expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("checks the list after a Parameters label with text", () => {
+    const dir = site(
+      `<p class="ce-label" data-label="Parameters">Parameters</p><p>an object:</p>\n` +
+        `<ul><li><code>to</code> (string), later:</li></ul>`,
+    );
+    const problems = checkReference(dir);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("parameter not in a row: to (string)");
+  });
+
   test("reports a row head without a name or type", () => {
     const dir = site(
       label("Parameters") +
