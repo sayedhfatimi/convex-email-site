@@ -158,7 +158,8 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          bun scripts/check-reference.ts public | tee "$RUNNER_TEMP/reference-layout.txt"
+          # stderr too: a crash goes in the summary, not an empty fence
+          bun scripts/check-reference.ts public 2>&1 | tee "$RUNNER_TEMP/reference-layout.txt"
 
       - name: Deploy
         env:
