@@ -75,9 +75,16 @@
   background: color-mix(in srgb, var(--valeon-accent) 35%, transparent);
 }
 
-/* the theme hard-codes white/near-black fades above the sidebar's theme switch */
-.hextra-sidebar-container [data-toggle-animation] {
+/* the theme hard-codes white/near-black fades above the sidebar's theme switch and the
+   table of contents' "Edit this page" footer; fade into the Valeon background instead */
+.hextra-sidebar-container [data-toggle-animation],
+.hextra-toc [class*="shadow-[0_-12px_16px"] {
   box-shadow: 0 -12px 16px var(--valeon-bg);
+}
+@media (prefers-contrast: more) {
+  .hextra-toc [class*="shadow-[0_-12px_16px"] {
+    box-shadow: none;
+  }
 }
 
 /* Valeon's gold marks where you are: the open page in the sidebar */

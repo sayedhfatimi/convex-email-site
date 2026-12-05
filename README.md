@@ -24,6 +24,7 @@ Hugo **v0.171.0** (extended) lives in `.bin/` (not committed), installed by `scr
 | `layouts/_partials/custom/head-end.html` | Theme colours, the preview image's size and alt text, and the Cloudflare Web Analytics beacon, only when `HUGO_CF_BEACON_TOKEN` is set at build time (Hextra writes the description, canonical, Open Graph and Twitter tags). |
 | `layouts/_partials/custom/footer.html` | "Docs for v<version>" (the convex-email tree at the built ref), the build date, the convex-email and site commits, "A Valeon project". From `data/build.json`. |
 | `layouts/_partials/head.html` | Hextra's `<head>` with one change: the homepage `<title>` is the page's own title (the tagline in `home/_index.md`), not just the site name. |
+| `layouts/_partials/toc.html` | Hextra's table of contents with one change: a page whose only heading is its title gets no empty "On this page" block. |
 | `layouts/_partials/favicons.html` | Favicons resized by Hugo from the brand icon (`icon-512.png`). |
 | `layouts/_shortcodes/use-case.html` | A homepage card whose title links to a guide and whose text may hold links; falls back to another page, or no link, when the guide isn't in the built ref. |
 | `layouts/robots.txt` | `robots.txt` with the sitemap's URL. |
