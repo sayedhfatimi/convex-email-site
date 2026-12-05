@@ -6,7 +6,12 @@
    Deviation from the reader: gray-500 / neutral-500 (Hextra's sidebar, TOC, edit-link and
    breadcrumb text) are darker in light mode (hsl 145 18% 36%, was 45%) and lighter in dark mode
    (55%, was 52%), so that text clears WCAG AA 4.5:1 on the page, hover and footer backgrounds:
-   light ≥ 4.96:1, dark ≥ 4.92:1. */
+   light ≥ 4.96:1, dark ≥ 4.92:1.
+   API reference (the block at the end): --ce-error is hsl(0 55% 38%) in light mode, 7.24:1 on
+   --valeon-bg, and hsl(0 70% 72%) in dark mode, 6.73:1 on its dark --valeon-bg. The other text
+   colours it adds on the page background: gray-600 / gray-300 types 6.32:1 / 8.37:1, gray-900 /
+   gray-50 names 15.36:1 / 14.95:1, primary "required" 8.00:1 / 9.00:1, gray-500 defaults and
+   qualifiers 5.41:1 / 5.37:1. None is below 4.5:1. */
 
 :root {
   --primary-hue: 145deg;
@@ -219,4 +224,204 @@
 }
 .ce-ctas p > :last-child:hover {
   box-shadow: inset 0 0 0 1px var(--valeon-accent);
+}
+
+/* ---- API reference (layouts/_partials/reference/*) ----
+   Dense parameter lists. <main> carries .ce-ref; Hextra's .content div is inside it; the sidebar
+   (.ce-ref-side) is outside it. Tokens are set for both modes because the theme's gray scale
+   flips (gray-900 is the dark end in light mode, the light end's inverse in dark mode). */
+:root {
+  --ce-error: hsl(0 55% 38%);
+  --ce-ink: var(--hx-color-gray-900);
+  --ce-rule: var(--hx-color-gray-200);
+  --ce-type: var(--hx-color-gray-600);
+  --ce-required: hsl(
+    var(--primary-hue) var(--primary-saturation) var(--primary-lightness)
+  );
+}
+.dark {
+  --ce-error: hsl(0 70% 72%);
+  --ce-ink: var(--hx-color-gray-50);
+  --ce-rule: var(--hx-color-gray-800);
+  --ce-type: var(--hx-color-gray-300);
+}
+
+/* sidebar: back link, title, entries (the sidebar is outside .ce-ref) */
+.ce-ref-side a[href="/get-started/"] {
+  font-size: 0.8125rem;
+  color: var(--hx-color-gray-500);
+}
+.ce-ref-side > li > span {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hx-color-gray-500);
+}
+.ce-ref-entries {
+  margin: 0.25rem 0 0.5rem 0.75rem;
+  border-left: 1px solid var(--hx-color-gray-200);
+}
+.dark .ce-ref-entries {
+  border-left-color: var(--hx-color-gray-800);
+}
+.ce-ref-entry {
+  display: block;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--hx-color-gray-500);
+}
+.ce-ref-entry:hover {
+  color: var(--ce-ink);
+}
+.ce-ref-entry:focus-visible {
+  outline: 2px solid var(--ce-required);
+  outline-offset: -2px;
+  border-radius: 0.25rem;
+}
+.ce-ref-side .ce-ref-entry code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
+.ce-ref-entry-sub {
+  padding-left: 1.25rem;
+}
+
+/* content */
+.ce-ref .content {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.ce-ref .content h1 {
+  font-size: 1.875rem;
+}
+.ce-ref .content p {
+  margin-top: 0.5rem;
+}
+
+/* entry headings: a heavy rule between entries, a lighter one between sub-entries */
+.ce-ref .content h2.ce-entry {
+  margin-top: 3rem;
+  padding-top: 0.875rem;
+  border-top: 2px solid var(--hx-color-gray-200);
+  font-size: 1.25rem;
+}
+.dark .ce-ref .content h2.ce-entry {
+  border-top-color: var(--hx-color-gray-800);
+}
+.ce-ref .content h3.ce-entry {
+  margin-top: 2.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--hx-color-gray-200);
+  font-size: 1.0625rem;
+}
+.dark .ce-ref .content h3.ce-entry {
+  border-top-color: var(--hx-color-gray-800);
+}
+.ce-ref .content .ce-entry code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  font-weight: 700;
+  color: var(--ce-ink);
+}
+
+/* the signature wraps instead of scrolling sideways */
+.ce-ref .content .ce-entry + .hextra-code-block {
+  margin-top: 0.625rem;
+}
+.ce-ref .content .ce-entry + .hextra-code-block pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ce-ref .content .ce-label {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hx-color-gray-500);
+}
+.ce-ref .content .ce-label + p {
+  margin-top: 0;
+}
+
+/* rows */
+.ce-ref .content ul:has(> li.ce-row) {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ce-ref .content li.ce-row {
+  margin: 0;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--ce-rule);
+}
+.ce-ref .content li.ce-row:first-child {
+  border-top: 0;
+}
+.ce-ref .content li.ce-row > ul {
+  margin: 0.5rem 0 0.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ce-rule);
+  border-radius: 0.5rem;
+}
+.ce-ref .content .ce-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+  font-family: var(--hx-font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  color: var(--ce-ink);
+}
+.ce-ref .content .ce-row-head code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
+.ce-ref .content .ce-name {
+  font-weight: 700;
+}
+.ce-ref .content .ce-name::after {
+  content: ":" / "";
+}
+.ce-ref .content .ce-type {
+  color: var(--ce-type);
+}
+.ce-ref .content .ce-type a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hx-color-gray-400);
+  text-underline-offset: 2px;
+}
+.ce-ref .content .ce-type a:hover {
+  text-decoration-color: currentcolor;
+}
+.ce-ref .content .ce-default {
+  font-size: 0.75rem;
+  color: var(--hx-color-gray-500);
+}
+.ce-ref .content .ce-qual {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  color: var(--hx-color-gray-500);
+}
+.ce-ref .content .ce-qual.ce-required {
+  font-weight: 600;
+  color: var(--ce-required);
+}
+
+/* the error terms of Errors lists, in the error colour (the rest of the definition lists keep the name colour) */
+.ce-ref .content [data-label="Errors"] + ul .ce-def > .ce-row-head,
+.ce-ref .content [data-label="Errors"] + p + ul .ce-def > .ce-row-head {
+  font-weight: 600;
+  color: var(--ce-error);
 }
