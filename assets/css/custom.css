@@ -2,7 +2,11 @@
    homepage and footer. Colours are the Valeon UI tokens (valeon-org ui/src/styles/globals.css),
    mapped onto the theme's variables: primary = Valeon deep green (light) / gold (dark), the
    theme's grey and neutral scales re-tinted to Valeon's green-grey, page background = Valeon
-   background. */
+   background.
+   Deviation from the reader: gray-500 / neutral-500 (Hextra's sidebar, TOC, edit-link and
+   breadcrumb text) are darker in light mode (hsl 145 18% 36%, was 45%) and lighter in dark mode
+   (55%, was 52%), so that text clears WCAG AA 4.5:1 on the page, hover and footer backgrounds:
+   light ≥ 4.96:1, dark ≥ 4.92:1. */
 
 :root {
   --primary-hue: 145deg;
@@ -18,7 +22,7 @@
   --hx-color-gray-200: hsl(145 20% 85%);
   --hx-color-gray-300: hsl(145 16% 75%);
   --hx-color-gray-400: hsl(145 12% 60%);
-  --hx-color-gray-500: hsl(145 15% 45%);
+  --hx-color-gray-500: hsl(145 18% 36%);
   --hx-color-gray-600: hsl(145 20% 32%);
   --hx-color-gray-700: hsl(145 30% 22%);
   --hx-color-gray-800: hsl(145 40% 15%);
@@ -28,7 +32,7 @@
   --hx-color-neutral-200: hsl(145 20% 85%);
   --hx-color-neutral-300: hsl(145 16% 75%);
   --hx-color-neutral-400: hsl(145 12% 60%);
-  --hx-color-neutral-500: hsl(145 15% 45%);
+  --hx-color-neutral-500: hsl(145 18% 36%);
   --hx-color-neutral-600: hsl(145 20% 32%);
   --hx-color-neutral-700: hsl(145 30% 22%);
   --hx-color-neutral-800: hsl(145 40% 15%);
@@ -50,7 +54,7 @@
   --hx-color-gray-200: hsl(47 12% 80%);
   --hx-color-gray-300: hsl(145 6% 70%);
   --hx-color-gray-400: hsl(145 8% 64%);
-  --hx-color-gray-500: hsl(145 6% 52%);
+  --hx-color-gray-500: hsl(145 6% 55%);
   --hx-color-gray-600: hsl(145 6% 40%);
   --hx-color-gray-700: hsl(145 8% 26%);
   --hx-color-gray-800: hsl(145 8% 20%);
@@ -60,7 +64,7 @@
   --hx-color-neutral-200: hsl(47 12% 80%);
   --hx-color-neutral-300: hsl(145 6% 70%);
   --hx-color-neutral-400: hsl(145 8% 64%);
-  --hx-color-neutral-500: hsl(145 6% 52%);
+  --hx-color-neutral-500: hsl(145 6% 55%);
   --hx-color-neutral-600: hsl(145 6% 40%);
   --hx-color-neutral-700: hsl(145 8% 26%);
   --hx-color-neutral-800: hsl(145 8% 20%);
@@ -139,14 +143,13 @@
 }
 .ce-footer-commits {
   font-size: 0.75rem;
-  opacity: 0.85;
 }
 .ce-footer-valeon {
   margin-top: 0.5rem;
   font-weight: 600;
 }
 
-/* text: the theme's gray-500 on the cards is under 4.5:1 on the Valeon background */
+/* card text a step darker than the theme's gray-500, as body text */
 .hextra-feature-card p,
 .ce-docs-cta p {
   color: var(--hx-color-gray-600);
