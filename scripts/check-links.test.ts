@@ -109,6 +109,7 @@ const SITE_FILES = [
   "themes",
   "home",
   "assets",
+  "static",
 ];
 
 /**
@@ -211,6 +212,19 @@ describe("build", () => {
       });
       expect(data.commit).toMatch(/^[0-9a-f]{40}$/);
       expect(data.builtAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+      // what deploy.yml compares with the live site, and the Workers headers file
+      expect(readFileSync(join(site, "public/version.txt"), "utf8")).toBe(
+        "0.1.8\n",
+      );
+      const headers = readFileSync(join(site, "public/_headers"), "utf8");
+      expect(headers).toContain(
+        "/*.md\n  Content-Type: text/plain; charset=utf-8\n",
+      );
+      expect(headers).toContain(
+        "/llms*.txt\n  Content-Type: text/plain; charset=utf-8\n",
+      );
+      expect(headers).not.toContain("X-Robots-Tag");
     },
     { timeout: 180_000 },
   );
@@ -449,20 +463,220 @@ describe("pages for AI coding assistants", () => {
   );
 });
 
+/** Runs git in `repo` as a throwaway identity; throws when git fails. */
+function git(repo: string, ...args: string[]): string {
+  const run = Bun.spawnSync(
+    ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
+    { cwd: repo },
+  );
+  if (run.exitCode !== 0)
+    throw new Error(`git ${args.join(" ")}: ${run.stderr.toString()}`);
+  return run.stdout.toString();
+}
+
 /** A one-commit git repo (branch `main`) shaped like convex-email, plus `files`. */
-function fixtureRepo(files: Record<string, string>): string {
+function fixtureRepo(files: Record<string, string>, version = "9.9.9"): string {
   const repo = fixture({
-    "package.json": `{ "version": "9.9.9" }\n`,
+    "package.json": `{ "version": "${version}" }\n`,
     "CHANGELOG.md": "# Changelog\n",
     ...files,
   });
-  const git = (...args: string[]) =>
-    Bun.spawnSync(
-      ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
-      { cwd: repo },
-    );
-  git("init", "--quiet", "--initial-branch=main");
-  git("add", ".");
-  git("commit", "--quiet", "-m", "fixture");
+  git(repo, "init", "--quiet", "--initial-branch=main");
+  git(repo, "add", ".");
+  git(repo, "commit", "--quiet", "-m", "fixture");
   return repo;
 }
+
+/** Commits `files` on a new branch `name` off main, then returns to main. */
+function branchWith(repo: string, name: string, files: Record<string, string>) {
+  git(repo, "checkout", "--quiet", "-b", name);
+  for (const [path, contents] of Object.entries(files)) {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), contents);
+  }
+  git(repo, "add", ".");
+  git(repo, "commit", "--quiet", "-m", `on ${name}`);
+  git(repo, "checkout", "--quiet", "main");
+}
+
+describe("production ref", () => {
+  test(
+    "refs/tags/v<version> builds the tag, never a branch of the same name; the site sees v<version>",
+    () => {
+      const repo = fixtureRepo(
+        {
+          "docs/guides/support-desk.md":
+            "# Build a support desk\n\nFrom the tag.\n",
+        },
+        "1.0.0",
+      );
+      git(repo, "tag", "-a", "v1.0.0", "-m", "v1.0.0");
+      branchWith(repo, "v1.0.0", {
+        "docs/guides/support-desk.md":
+          "# Build a support desk\n\nFrom the branch.\n",
+        "package.json": `{ "version": "6.6.6" }\n`,
+      });
+      const { code, out, site } = build({
+        CE_REF: "refs/tags/v1.0.0",
+        CE_REPO: repo,
+      });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const desk = readFileSync(
+        join(site, "public/guides/support-desk/index.html"),
+        "utf8",
+      );
+      expect(desk).toContain("From the tag.");
+      expect(desk).not.toContain("From the branch.");
+      const data = JSON.parse(
+        readFileSync(join(site, "data/build.json"), "utf8"),
+      );
+      expect(data).toMatchObject({ ref: "v1.0.0", version: "1.0.0" });
+      expect(readFileSync(join(site, "public/version.txt"), "utf8")).toBe(
+        "1.0.0\n",
+      );
+      expect(desk).toContain(
+        `<a href="https://github.com/sayedhfatimi/convex-email/tree/v1.0.0" target="_blank" rel="noreferrer">Docs for v1.0.0</a>`,
+      );
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "refs/tags/v<version> fails when only a branch of that name exists",
+    () => {
+      const repo = fixtureRepo({
+        "docs/guides/support-desk.md": "# Build a support desk\n",
+      });
+      branchWith(repo, "v2.0.0", { "x.txt": "x\n" });
+      const { code, site } = build({
+        CE_REF: "refs/tags/v2.0.0",
+        CE_REPO: repo,
+      });
+      expect(code).not.toBe(0);
+      expect(existsSync(join(site, "public"))).toBe(false);
+    },
+    { timeout: 60_000 },
+  );
+
+  test("a CE_REF that isn't a ref name is refused before any fetch", () => {
+    for (const ref of ["--upload-pack=touch x", "main:main", "+main", "v1^"]) {
+      const { code, out } = build({ CE_REF: ref, CE_REPO: "/nonexistent" });
+      expect(code).not.toBe(0);
+      expect(out).toContain("is not a branch or tag name");
+    }
+  });
+});
+
+describe("preview builds", () => {
+  test(
+    "PREVIEW_BASE_URL becomes the base URL everywhere and every response is noindex",
+    () => {
+      const repo = fixtureRepo({
+        "docs/guides/README.md": "# Guides\n\nWalkthroughs.\n",
+        "docs/guides/support-desk.md": "# Build a support desk\n\nA desk.\n",
+      });
+      const base = "https://docs-convex-email-site.example.workers.dev/";
+      const { code, out, site } = build({
+        CE_REF: "main",
+        CE_REPO: repo,
+        PREVIEW_BASE_URL: base,
+      });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const pub = (path: string) =>
+        readFileSync(join(site, "public", path), "utf8");
+      const desk = pub("guides/support-desk/index.html");
+      expect(desk).toContain(
+        `<link rel="canonical" href="${base}guides/support-desk/"`,
+      );
+      expect(desk).toContain(
+        `<meta property="og:image" content="${base}brand/convex-email-og-light.png">`,
+      );
+      expect(desk).not.toContain("https://convex-email.dev/");
+      expect(pub("llms.txt")).toContain(`${base}guides/support-desk/index.md`);
+      expect(pub("_headers")).toEndWith("/*\n  X-Robots-Tag: noindex\n");
+      expect(pub("_headers")).toContain("/*.md\n");
+    },
+    { timeout: 60_000 },
+  );
+
+  test("a PREVIEW_BASE_URL without https:// or the trailing slash is refused", () => {
+    for (const url of ["http://x.example/", "https://x.example"]) {
+      const { code, out } = build({
+        CE_REF: "main",
+        CE_REPO: "/nonexistent",
+        PREVIEW_BASE_URL: url,
+      });
+      expect(code).not.toBe(0);
+      expect(out).toContain("PREVIEW_BASE_URL");
+    }
+  });
+});
+
+describe("resolve-version", () => {
+  /** Runs resolve-version.sh against a registry document on disk and a local repo. */
+  function resolve(registry: string | undefined, repo: string) {
+    const dir = tempDir();
+    const url = `file://${join(dir, "latest.json")}`;
+    if (registry !== undefined)
+      writeFileSync(join(dir, "latest.json"), registry);
+    const run = Bun.spawnSync([join(root, "scripts/resolve-version.sh")], {
+      env: { ...process.env, NPM_LATEST_URL: url, CE_REPO: repo },
+    });
+    return {
+      code: run.exitCode,
+      stdout: run.stdout.toString(),
+      stderr: run.stderr.toString(),
+    };
+  }
+
+  const tagged = () => {
+    const repo = fixtureRepo({}, "1.2.3");
+    git(repo, "tag", "-a", "v1.2.3", "-m", "v1.2.3");
+    return repo;
+  };
+
+  test("prints v<version> when the tag exists", () => {
+    const { code, stdout } = resolve(
+      `{"name":"@sayedhfatimi/convex-email","version":"1.2.3"}`,
+      tagged(),
+    );
+    expect(code).toBe(0);
+    expect(stdout).toBe("v1.2.3\n");
+  });
+
+  test("fails with 'no tag' when only a branch has the name, or a longer tag ends with it", () => {
+    const repo = fixtureRepo({});
+    branchWith(repo, "v1.2.3", { "x.txt": "x\n" });
+    git(repo, "tag", "-a", "old/v1.2.3", "-m", "x");
+    const { code, stdout, stderr } = resolve(`{"version":"1.2.3"}`, repo);
+    expect(code).not.toBe(0);
+    expect(stdout).toBe("");
+    expect(stderr).toContain("no tag v1.2.3");
+  });
+
+  test("fails with 'no tag' when the repo can't be read", () => {
+    const { code, stderr } = resolve(
+      `{"version":"1.2.3"}`,
+      "/nonexistent/repo",
+    );
+    expect(code).not.toBe(0);
+    expect(stderr).toContain("no tag v1.2.3");
+  });
+
+  test("fails with 'registry' when the registry can't be read or answers nonsense", () => {
+    const repo = tagged();
+    for (const doc of [
+      undefined,
+      "<html>oops</html>",
+      `{"error":"x"}`,
+      `{"version":"1.2.3; rm -rf /"}`,
+    ]) {
+      const { code, stdout, stderr } = resolve(doc, repo);
+      expect(code).not.toBe(0);
+      expect(stdout).toBe("");
+      expect(stderr).toContain("registry");
+    }
+  });
+});
