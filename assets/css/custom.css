@@ -206,6 +206,8 @@
   text-underline-offset: 3px;
 }
 .ce-use-case h3 a::after {
+  content: " →"; /* for browsers without alt text in content */
+  /* biome-ignore lint/suspicious/noDuplicateProperties: the line above is this one's fallback */
   content: " →" / "";
   color: var(--valeon-accent);
 }
@@ -250,6 +252,10 @@
 .ce-ref-side > .ce-ref-back a[href] {
   font-size: 0.8125rem;
   color: var(--hx-color-gray-500);
+}
+/* the colour above beats the theme's hover class, so the hover is set here (as the entries') */
+.ce-ref-side > .ce-ref-back a[href]:hover {
+  color: var(--ce-ink);
 }
 .ce-ref-side > li > span {
   font-size: 0.6875rem;
@@ -402,6 +408,8 @@
   font-weight: 700;
 }
 .ce-ref .content .ce-name::after {
+  content: ":"; /* for browsers without alt text in content */
+  /* biome-ignore lint/suspicious/noDuplicateProperties: the line above is this one's fallback */
   content: ":" / "";
 }
 .ce-ref .content .ce-type {
