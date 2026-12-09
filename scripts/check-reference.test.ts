@@ -232,3 +232,54 @@ describe("check-reference", () => {
     expect(checkReference(dir)).toEqual(["no reference pages"]);
   });
 });
+
+describe("check-reference command", () => {
+  const run = (...args: string[]) => {
+    const proc = Bun.spawnSync(
+      ["bun", join(import.meta.dir, "check-reference.ts"), ...args],
+      { stdout: "pipe", stderr: "pipe" },
+    );
+    return {
+      code: proc.exitCode,
+      out: proc.stdout.toString(),
+      err: proc.stderr.toString(),
+    };
+  };
+
+  test("fails a site with no reference pages", () => {
+    const dir = fixture({ "index.html": page("home") });
+    expect(run(dir)).toEqual({ code: 1, out: "no reference pages\n", err: "" });
+  });
+
+  test("--skip-if-none passes a site with no reference pages, saying so", () => {
+    const dir = fixture({ "index.html": page("home") });
+    const skipped = {
+      code: 0,
+      out: "no reference pages: check skipped\n",
+      err: "",
+    };
+    expect(run("--skip-if-none", dir)).toEqual(skipped);
+    expect(run(dir, "--skip-if-none")).toEqual(skipped);
+  });
+
+  test("--skip-if-none still checks the reference pages there are", () => {
+    const dir = site(`<p><strong>Errors:</strong></p>`);
+    expect(run("--skip-if-none", dir)).toEqual({
+      code: 1,
+      out: `/${PATH}: label not transformed: Errors\n`,
+      err: "",
+    });
+    expect(run("--skip-if-none", site(`<p>fine</p>`))).toEqual({
+      code: 0,
+      out: "",
+      err: "",
+    });
+  });
+
+  test("refuses an unknown option", () => {
+    const dir = fixture({ "index.html": page("home") });
+    const result = run("--skip", dir);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain("usage:");
+  });
+});

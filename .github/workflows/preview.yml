@@ -68,8 +68,16 @@ jobs:
       - name: Check links
         run: bun scripts/check-links.ts public
 
+      # A ref older than convex-email 0.1.10 has no API reference: --skip-if-none passes it with
+      # one line, and the job summary says the check was skipped. CI and deploy stay strict.
       - name: Check the API reference layout
-        run: bun scripts/check-reference.ts public
+        run: |
+          set -o pipefail
+          bun scripts/check-reference.ts --skip-if-none public | tee "$RUNNER_TEMP/reference-layout.txt"
+          if grep -qx "no reference pages: check skipped" "$RUNNER_TEMP/reference-layout.txt"; then
+            echo "- No API reference at \`$REF\` (convex-email before 0.1.10): the reference layout check was skipped." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::no API reference at this ref; the reference layout check was skipped"
+          fi
 
       - name: Upload the preview version
         env:
