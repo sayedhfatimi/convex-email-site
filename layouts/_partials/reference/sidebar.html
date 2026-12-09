@@ -1,7 +1,10 @@
 {{- /* convex-email: the API reference's own sidebar, as the <li> items of one of sidebar.html's
        lists (the <ul> is sidebar.html's, with class ce-ref-side). In order:
-         - with "mobile", the navbar's links first (main-menu entries with a pageRef or url, no
-           params.type or params.icon), since the mobile sidebar is also the menu;
+         - with "mobile", the navbar's links first, since the mobile sidebar is also the menu:
+           the main-menu entries Hextra's mobile sidebar keeps (not search, theme-toggle,
+           language-switch or an icon without type "link"; not a page with sidebar.exclude),
+           each as one link to its page or url. Unlike Hextra, a dropdown parent (an entry with
+           children, no link of its own) is left out with its children: hugo.toml has none;
          - "‹ Docs", back to the docs;
          - the section title (API reference);
          - Overview (the /reference/ page), then the reference pages by weight;
@@ -17,10 +20,15 @@
 
 {{- if .mobile -}}
   {{- range site.Menus.main -}}
-    {{- if or .Params.type .Params.icon -}}{{- continue -}}{{- end -}}
+    {{- /* Hextra's filter for the mobile sidebar (sidebar.html, sidebar-tree) */ -}}
+    {{- $type := .Params.type | default "" -}}
+    {{- if or (eq $type "search") (eq $type "theme-toggle") (eq $type "language-switch") (and .Params.icon (ne $type "link")) -}}{{- continue -}}{{- end -}}
     {{- $link := .URL -}}
     {{- with .PageRef -}}
-      {{- with site.GetPage . -}}{{- $link = .RelPermalink -}}{{- end -}}
+      {{- with site.GetPage . -}}
+        {{- if eq .Params.sidebar.exclude true -}}{{- continue -}}{{- end -}}
+        {{- $link = .RelPermalink -}}
+      {{- end -}}
     {{- end -}}
     {{- if not $link -}}{{- continue -}}{{- end -}}
     {{- $active := eq $pageURL (strings.TrimSuffix "/" $link) }}
