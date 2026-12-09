@@ -164,11 +164,29 @@ describe("check-reference", () => {
     expect(problems[0]).toContain("row without a type: a");
   });
 
-  test("accepts definition rows", () => {
+  test("accepts definition rows outside Parameters", () => {
     const dir = site(
-      `${label("Parameters")}<ul><li class="ce-row ce-def">text</li></ul>`,
+      `${label("Errors")}<ul><li class="ce-row ce-def"><span class="ce-row-head"><code>Invalid</code></span>bad input.</li></ul>`,
     );
     expect(checkReference(dir)).toEqual([]);
+  });
+
+  test("reports a definition row in a Parameters list, nested lists included", () => {
+    // a parameter whose type was dropped (`` `to`: the address ``) renders as a definition row
+    const def = (term: string, rest: string) =>
+      `<li class="ce-row ce-def"><span class="ce-row-head"><code>${term}</code></span>${rest}</li>`;
+    const dir = site(
+      label("Parameters") +
+        `<ul>${def("to", "the address.")}${row(
+          "options",
+          "object",
+          `<ul>${def("cc", "copies.")}</ul>`,
+        )}</ul>`,
+    );
+    expect(checkReference(dir)).toEqual([
+      `/${PATH}: definition row in a Parameters list: to`,
+      `/${PATH}: definition row in a Parameters list: cc`,
+    ]);
   });
 
   test("reports a site with no reference pages", () => {
