@@ -1,8 +1,10 @@
 // Checks the layout of the built API reference pages (`reference/**/index.html`): every entry
-// heading (an h2 or h3 that is one code span and nothing else) carries `ce-entry`, no `**Label:**` paragraph is left untransformed, and every item in
-// a Parameters list (nested lists included) is a `ce-row` with a name and a type (a definition
-// row, `ce-def`, is fine under other labels but not there). A Parameters
+// heading (an h2 or h3 that is one code span and nothing else) carries `ce-entry`, no
+// `**Label:**` paragraph is left untransformed, every `ce-row` opens with its `ce-row-head`, and
+// every item in a Parameters list (nested lists included) is a `ce-row` with a name and a type in
+// its head (a definition row, `ce-def`, is fine under other labels but not there). A Parameters
 // list is the first list after the label, before the next label or heading, inside <main>.
+// Attribute values may be double-quoted, single-quoted or unquoted.
 //   bun scripts/check-reference.ts public
 // Exits non-zero and lists each problem as `/<page>: <message>`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -10,7 +12,8 @@ import { join, relative } from "node:path";
 
 const HEADING = /<(h[23])\b([^>]*)>([\s\S]*?)<\/\1>/g;
 const PLAIN_LABEL = /<p>\s*<strong>([^<]*?):\s*<\/strong>\s*<\/p>/g;
-const PARAMETERS = /<p\b[^>]*\bdata-label\s*=\s*"Parameters"[^>]*>/g;
+const PARAGRAPH = /<p\b([^>]*)>/g;
+const ROW = /<li\b([^>]*)>/g;
 const LIST_TOKEN = /<(\/?)(ul|li)\b([^>]*)>/g;
 const ROW_END = /<li\b|<\/li>|<ul\b|<\/ul>/;
 // what ends a label's section before its list opens: another label or a heading
@@ -42,10 +45,54 @@ function text(html: string): string {
     .trim();
 }
 
-const hasClass = (attrs: string, name: string): boolean => {
-  const classes = attrs.match(/\bclass\s*=\s*"([^"]*)"/)?.[1] ?? "";
-  return classes.split(/\s+/).includes(name);
-};
+// an attribute's value, double-quoted, single-quoted or unquoted (as a minified build writes it)
+function attribute(attrs: string, name: string): string | undefined {
+  const value = new RegExp(
+    `(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+))`,
+    "i",
+  ).exec(attrs);
+  return value ? (value[1] ?? value[2] ?? value[3]) : undefined;
+}
+
+const hasClass = (attrs: string, name: string): boolean =>
+  (attribute(attrs, "class") ?? "").split(/\s+/).includes(name);
+
+// a list item's own markup: from after its opening tag to the next list tag (a nested list's
+// items are segments of their own)
+function segmentAt(html: string, start: number, end = html.length): string {
+  const rest = html.slice(start, end);
+  const stop = rest.search(ROW_END);
+  return stop < 0 ? rest : rest.slice(0, stop);
+}
+
+// what's inside the ce-row-head a row opens with (the templates always start a row with one:
+// name, type, default and qualifier), or undefined when the row has none
+function rowHead(segment: string): string | undefined {
+  const open = /^\s*<span\b([^>]*)>/.exec(segment);
+  if (!open || !hasClass(open[1] ?? "", "ce-row-head")) return undefined;
+  const tags = /<(\/?)span\b[^>]*>/g;
+  tags.lastIndex = open[0].length;
+  let depth = 1;
+  for (let tag = tags.exec(segment); tag; tag = tags.exec(segment)) {
+    depth += tag[1] ? -1 : 1;
+    if (depth === 0) return segment.slice(open[0].length, tag.index);
+  }
+  return undefined;
+}
+
+// the text of the first <code> in `html` with class `name`
+function codeWithClass(html: string, name: string): string | undefined {
+  for (const [, attrs = "", inner = ""] of html.matchAll(
+    /<code\b([^>]*)>([\s\S]*?)<\/code>/g,
+  ))
+    if (hasClass(attrs, name)) return inner;
+  return undefined;
+}
+
+const hasSpanWithClass = (html: string, name: string): boolean =>
+  [...html.matchAll(/<span\b([^>]*)>/g)].some(([, attrs = ""]) =>
+    hasClass(attrs, name),
+  );
 
 function checkPage(html: string): string[] {
   const problems: string[] = [];
@@ -66,7 +113,15 @@ function checkPage(html: string): string[] {
   for (const match of html.matchAll(PLAIN_LABEL))
     problems.push(`label not transformed: ${text(match[1] ?? "")}`);
 
-  for (const label of html.matchAll(PARAMETERS)) {
+  for (const row of html.matchAll(ROW)) {
+    if (!hasClass(row[1] ?? "", "ce-row")) continue;
+    const segment = segmentAt(html, (row.index ?? 0) + row[0].length);
+    if (rowHead(segment) === undefined)
+      problems.push(`row without a ce-row-head: ${text(segment).slice(0, 80)}`);
+  }
+
+  for (const label of html.matchAll(PARAGRAPH)) {
+    if (attribute(label[1] ?? "", "data-label") !== "Parameters") continue;
     let depth = 0;
     const from = (label.index ?? 0) + label[0].length;
     // the page's content ends at </main>: the footer's lists are never a Parameters list
@@ -84,9 +139,7 @@ function checkPage(html: string): string[] {
       }
       if (closing || depth === 0) continue;
       const start = from + (tok.index ?? 0) + tok[0].length;
-      const rest = html.slice(start, from + body.length);
-      const end = rest.search(ROW_END);
-      const segment = end < 0 ? rest : rest.slice(0, end);
+      const segment = segmentAt(html, start, from + body.length);
       if (!hasClass(attrs, "ce-row")) {
         problems.push(`parameter not in a row: ${text(segment).slice(0, 80)}`);
       } else if (hasClass(attrs, "ce-def")) {
@@ -96,12 +149,13 @@ function checkPage(html: string): string[] {
           `definition row in a Parameters list: ${text(term ?? segment).slice(0, 80)}`,
         );
       } else {
-        const name = segment.match(
-          /<code\b[^>]*\bce-name[^>]*>([\s\S]*?)<\/code>/,
-        )?.[1];
+        // a row without a head is reported above
+        const head = rowHead(segment);
+        if (head === undefined) continue;
+        const name = codeWithClass(head, "ce-name");
         if (name === undefined)
           problems.push(`row without a name: ${text(segment).slice(0, 80)}`);
-        else if (!/\bce-type\b/.test(segment))
+        else if (!hasSpanWithClass(head, "ce-type"))
           problems.push(`row without a type: ${text(name)}`);
       }
     }

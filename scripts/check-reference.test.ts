@@ -189,6 +189,44 @@ describe("check-reference", () => {
     ]);
   });
 
+  test("reads single-quoted and unquoted attributes (a minified build)", () => {
+    const good = site(
+      `<h2 class=ce-entry id=send><code>send</code></h2>` +
+        `<p class=ce-label data-label=Parameters>Parameters</p>` +
+        `<ul><li class='ce-row'><span class=ce-row-head><code class=ce-name>to</code><span class='ce-type'>string</span></span></li></ul>`,
+    );
+    expect(checkReference(good)).toEqual([]);
+    const bad = site(
+      `<p class=ce-label data-label=Parameters>Parameters</p>` +
+        `<ul><li class=ce-row><span class=ce-row-head><code class=ce-name>to</code></span></li><li><code>cc</code> (string)</li></ul>`,
+    );
+    expect(checkReference(bad)).toEqual([
+      `/${PATH}: row without a type: to`,
+      `/${PATH}: parameter not in a row: cc (string)`,
+    ]);
+  });
+
+  test("reports a row that does not open with a ce-row-head, wherever it is", () => {
+    const dir = site(
+      label("Parameters") +
+        `<ul><li class="ce-row"><code class="ce-name">to</code> <span class="ce-type">string</span></li></ul>` +
+        label("Errors") +
+        `<ul><li class="ce-row ce-def"><code>Invalid</code>: bad input.</li></ul>`,
+    );
+    expect(checkReference(dir)).toEqual([
+      `/${PATH}: row without a ce-row-head: to string`,
+      `/${PATH}: row without a ce-row-head: Invalid: bad input.`,
+    ]);
+  });
+
+  test("a row's name and type must be in its head", () => {
+    const dir = site(
+      label("Parameters") +
+        `<ul><li class="ce-row"><span class="ce-row-head"><code class="ce-name">to</code></span><span class="ce-type">string</span></li></ul>`,
+    );
+    expect(checkReference(dir)).toEqual([`/${PATH}: row without a type: to`]);
+  });
+
   test("reports a site with no reference pages", () => {
     const dir = fixture({ "index.html": page("home") });
     expect(checkReference(dir)).toEqual(["no reference pages"]);
