@@ -1,6 +1,7 @@
 // Checks the layout of the built API reference pages (`reference/**/index.html`): every entry
 // heading (an h2 or h3 that is one code span and nothing else) carries `ce-entry`, no `**Label:**` paragraph is left untransformed, and every item in
-// a Parameters list (nested lists included) is a `ce-row` with a name and a type. A Parameters
+// a Parameters list (nested lists included) is a `ce-row` with a name and a type (a definition
+// row, `ce-def`, is fine under other labels but not there). A Parameters
 // list is the first list after the label, before the next label or heading, inside <main>.
 //   bun scripts/check-reference.ts public
 // Exits non-zero and lists each problem as `/<page>: <message>`.
@@ -88,7 +89,13 @@ function checkPage(html: string): string[] {
       const segment = end < 0 ? rest : rest.slice(0, end);
       if (!hasClass(attrs, "ce-row")) {
         problems.push(`parameter not in a row: ${text(segment).slice(0, 80)}`);
-      } else if (!hasClass(attrs, "ce-def")) {
+      } else if (hasClass(attrs, "ce-def")) {
+        // a parameter whose type was dropped (`` `to`: the address ``) is a definition row
+        const term = segment.match(/<code\b[^>]*>([\s\S]*?)<\/code>/)?.[1];
+        problems.push(
+          `definition row in a Parameters list: ${text(term ?? segment).slice(0, 80)}`,
+        );
+      } else {
         const name = segment.match(
           /<code\b[^>]*\bce-name[^>]*>([\s\S]*?)<\/code>/,
         )?.[1];
