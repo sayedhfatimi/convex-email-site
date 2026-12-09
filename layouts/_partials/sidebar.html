@@ -31,7 +31,7 @@
     {{- /* convex-email: ce-ref-side and the reference sidebar on a reference page */}}
     <ul class="hx:flex hx:flex-col hx:gap-1 hx:md:hidden{{ if $reference }} ce-ref-side{{ end }}">
       <!-- Nav -->
-      {{ if $reference }}{{ partial "reference/sidebar.html" (dict "page" $context "mobile" true) }}{{ else }}{{ template "sidebar-main" (dict "context" site.Home "pageURL" $pageURL "page" $context "toc" true) }}{{ end -}}
+      {{ if $reference }}{{ partial "reference/sidebar.html" (dict "page" $context "mobile" true) }}{{ else }}{{ template "sidebar-main" (dict "context" site.Home "pageURL" $pageURL "page" $context "toc" true) }}{{ end -}}{{- /* convex-email */ -}}
       {{ template "sidebar-footer" }}
     </ul>
 
@@ -184,7 +184,7 @@
               {{- /* convex-email: the reference section is one plain link: no context (so no chevron), no subtree */ -}}
               {{- $plain := and $item.IsSection (eq $item.Section "reference") }}
               <li class="{{ if $shouldOpen }}open{{ end }}">
-                {{- template "sidebar-item-link" dict "context" (cond $plain false $item) "active" $active "open" $shouldOpen "title" (index $entry "title") "link" $item.RelPermalink -}}
+                {{- template "sidebar-item-link" dict "context" (cond $plain false $item) "active" $active "open" $shouldOpen "title" (index $entry "title") "link" $item.RelPermalink -}}{{- /* convex-email */ -}}
                 {{- if and $toc $active (ne $item.Params.toc false) -}}
                   {{- template "sidebar-toc" dict "page" $item -}}
                 {{- end -}}
@@ -234,7 +234,7 @@
             {{- $plain := and .IsSection (eq .Section "reference") }}
             <li class="{{ if $shouldOpen }}open{{ end }}">
               {{- $linkTitle := partial "utils/title" . -}}
-              {{- template "sidebar-item-link" dict "context" (cond $plain false .) "active" $active "open" $shouldOpen "title" $linkTitle "link" .RelPermalink -}}
+              {{- template "sidebar-item-link" dict "context" (cond $plain false .) "active" $active "open" $shouldOpen "title" $linkTitle "link" .RelPermalink -}}{{- /* convex-email */ -}}
               {{- if and $toc $active (ne .Params.toc false) -}}
                 {{- template "sidebar-toc" dict "page" . -}}
               {{- end -}}
