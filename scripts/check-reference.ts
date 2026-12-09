@@ -5,8 +5,10 @@
 // its head (a definition row, `ce-def`, is fine under other labels but not there). A Parameters
 // list is the first list after the label, before the next label or heading, inside <main>.
 // Attribute values may be double-quoted, single-quoted or unquoted.
-//   bun scripts/check-reference.ts public
-// Exits non-zero and lists each problem as `/<page>: <message>`.
+//   bun scripts/check-reference.ts [--skip-if-none] public
+// Exits non-zero and lists each problem as `/<page>: <message>`. A site with no reference pages
+// fails with "no reference pages", unless --skip-if-none: then it passes, printing
+// "no reference pages: check skipped".
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -163,9 +165,11 @@ function checkPage(html: string): string[] {
   return problems;
 }
 
+const NO_PAGES = "no reference pages";
+
 export function checkReference(root: string): string[] {
   const pages = referencePages(root);
-  if (pages.length === 0) return ["no reference pages"];
+  if (pages.length === 0) return [NO_PAGES];
   return pages.flatMap((file) => {
     const pagePath = `/${relative(root, file).split("\\").join("/")}`;
     return checkPage(readFileSync(file, "utf8")).map(
@@ -175,12 +179,22 @@ export function checkReference(root: string): string[] {
 }
 
 if (import.meta.main) {
-  const root = process.argv[2];
-  if (!root || !existsSync(root)) {
-    console.error("usage: bun scripts/check-reference.ts <built site dir>");
+  const args = process.argv.slice(2);
+  const skipIfNone = args.includes("--skip-if-none");
+  const rest = args.filter((arg) => arg !== "--skip-if-none");
+  const root = rest[0];
+  if (rest.length !== 1 || !root || root.startsWith("-") || !existsSync(root)) {
+    console.error(
+      "usage: bun scripts/check-reference.ts [--skip-if-none] <built site dir>",
+    );
     process.exit(2);
   }
   const problems = checkReference(root);
+  // --skip-if-none (previews of refs older than convex-email 0.1.10): no reference to check
+  if (skipIfNone && problems.length === 1 && problems[0] === NO_PAGES) {
+    console.log(`${NO_PAGES}: check skipped`);
+    process.exit(0);
+  }
   for (const line of problems) console.log(line);
   process.exit(problems.length > 0 ? 1 : 0);
 }
