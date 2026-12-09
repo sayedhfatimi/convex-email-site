@@ -528,6 +528,52 @@ describe("reference layout", () => {
     },
     { timeout: 60_000 },
   );
+
+  test(
+    "an entry name with < is escaped once in the reference sidebar",
+    () => {
+      const repo = fixtureRepo({
+        "docs/reference/README.md": "# API reference\n\nThe exports.\n",
+        "docs/reference/types.md": [
+          "# Types",
+          "",
+          "## `Result<T>`",
+          "",
+          "A result.",
+          "",
+          "### `Page<Item & Meta>`",
+          "",
+          "A page.",
+          "",
+        ].join("\n"),
+      });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      expect(checkReference(join(site, "public"))).toEqual([]);
+      const types = readFileSync(
+        join(site, "public/reference/types/index.html"),
+        "utf8",
+      );
+      const desktop = sidebarList(types, "hx:max-md:hidden");
+      for (const [name, html] of [
+        ["Result<T>", "Result&lt;T&gt;"],
+        ["Page<Item & Meta>", "Page&lt;Item &amp; Meta&gt;"],
+      ]) {
+        const id = new RegExp(
+          `<h[23] data-hextra-search-id="([^"]+)" class="ce-entry"><code>${html}</code>`,
+        ).exec(types)?.[1];
+        expect(id).toBeDefined();
+        expect(desktop).toMatch(
+          new RegExp(`href="#${id}"[^>]*>\\s*<code>${html}</code></a>`),
+        );
+        expect(desktop).not.toContain(`<code>${name}</code>`);
+      }
+      expect(desktop).not.toContain("&amp;lt;");
+      expect(desktop).not.toContain("&amp;amp;");
+    },
+    { timeout: 60_000 },
+  );
 });
 
 describe("descriptions", () => {
