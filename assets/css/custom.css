@@ -156,6 +156,9 @@
 .ce-footer-commits {
   font-size: 0.75rem;
 }
+.ce-footer-llms {
+  margin-top: 0.5rem;
+}
 .ce-footer-valeon {
   margin-top: 0.5rem;
   font-weight: 600;
