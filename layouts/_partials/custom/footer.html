@@ -1,5 +1,6 @@
 {{- /* The footer on every page: which convex-email release these docs are for (data/build.json,
-       written by prepare-content.sh), when they were built, and from which commits. */ -}}
+       written by prepare-content.sh), when they were built, from which commits, and the
+       llms.txt files. */ -}}
 {{- with hugo.Data.build -}}
 <div class="ce-footer">
   <p>
@@ -10,6 +11,8 @@
       · site <code>{{ substr .siteCommit 0 7 }}</code>
     </small>
   </p>
+  {{- /* linked from every page: AI browsers open only addresses they have seen */}}
+  <p class="ce-footer-llms">For AI assistants: <a href="{{ "llms.txt" | relURL }}">llms.txt</a> · <a href="{{ "llms-full.txt" | relURL }}">llms-full.txt</a></p>
   <p class="ce-footer-valeon">A Valeon project</p>
 </div>
 {{- end -}}

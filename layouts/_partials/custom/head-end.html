@@ -7,6 +7,8 @@
 <meta property="og:image:height" content="630" />
 <meta property="og:image:alt" content="convex-email: Email for Convex, both ways." />
 <meta name="twitter:image:alt" content="convex-email: Email for Convex, both ways." />
+{{- /* llms.txt, linked from every page: AI browsers open only addresses they have seen. */}}
+<link rel="alternate" type="text/plain" href="{{ "llms.txt" | relURL }}" title="llms.txt">
 {{- /* Cloudflare Web Analytics: no cookies, so no consent banner. Only when the deploy sets the token;
        the snippet as the dashboard gives it. No integrity=: Cloudflare says SRI can't be applied
        safely, because beacon.min.js isn't version-pinned and changes. */ -}}

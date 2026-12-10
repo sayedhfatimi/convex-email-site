@@ -767,6 +767,46 @@ describe("pages for AI coding assistants", () => {
     },
     { timeout: 60_000 },
   );
+
+  test(
+    "every page links llms.txt and llms-full.txt (head and footer), and the sitemap lists both",
+    () => {
+      // AI browsers open only addresses they have seen: a file no page links is one they won't find
+      const repo = fixtureRepo({
+        "docs/guides/README.md": "# Guides\n\nWalkthroughs.\n",
+        "docs/guides/newsletter.md": "# Newsletter\n\nPeople subscribe.\n",
+      });
+      const { code, out, site } = build({ CE_REF: "main", CE_REPO: repo });
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const pub = (path: string) =>
+        readFileSync(join(site, "public", path), "utf8");
+
+      for (const path of ["index.html", "guides/newsletter/index.html"]) {
+        const html = pub(path);
+        const head = html.slice(0, html.indexOf("</head>"));
+        expect(head).toContain(
+          `<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">`,
+        );
+        const footer = html.slice(html.indexOf(`<div class="ce-footer">`));
+        expect(footer).toContain(
+          `For AI assistants: <a href="/llms.txt">llms.txt</a> · <a href="/llms-full.txt">llms-full.txt</a>`,
+        );
+      }
+
+      // the sitemap keeps every page and adds the two files
+      const sitemap = pub("sitemap.xml");
+      expect(sitemap).toContain("<loc>https://convex-email.dev/llms.txt</loc>");
+      expect(sitemap).toContain(
+        "<loc>https://convex-email.dev/llms-full.txt</loc>",
+      );
+      expect(sitemap).toContain(
+        "<loc>https://convex-email.dev/guides/newsletter/</loc>",
+      );
+      expect(sitemap).not.toContain("index.md</loc>");
+    },
+    { timeout: 60_000 },
+  );
 });
 
 describe("homepage use cases", () => {
