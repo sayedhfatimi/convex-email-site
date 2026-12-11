@@ -32,6 +32,10 @@
     "weight": 200
   },
   "providers/README.md": { "title": "Providers", "weight": 210 },
+  "providers/split-sending-and-receiving.md": {
+    "title": "Send on one provider, receive on another",
+    "weight": 215
+  },
   "providers/resend-to-ses.md": {
     "title": "Moving from Resend to SES",
     "weight": 220
